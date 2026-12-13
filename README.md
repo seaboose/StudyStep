@@ -1,29 +1,25 @@
 # StudyStep
 
-A student project for turning notes into source-linked study practice. Built with
-TypeScript, React, Node.js, and Electron for Windows.
+If I can recognize the answer on a flashcard, can I explain it without the card? I built StudyStep while trying to get more out of my own notes. I wanted a quick way back to the paragraph I was studying whenever I got stuck.
 
-**[Download for Windows](https://github.com/seaboose/StudyStep/releases/download/v0.3.2/StudyStep-0.3.2-Windows-x64.zip)** · **[Code guide](docs/code-guide.md)**
+[Download StudyStep 0.3.2 for Windows](https://github.com/seaboose/StudyStep/releases/download/v0.3.2/StudyStep-0.3.2-Windows-x64.zip) · [Find your way through the code](docs/code-guide.md)
 
-Extract the complete ZIP and open **StudyStep.exe**. Node.js is not required.
-The app is unsigned.
+Extract the whole ZIP and open **StudyStep.exe**. The app is unsigned. You don't need Node.js or a model to study manually.
 
-Import PDF, DOCX, TXT, or Markdown notes, then practice with cards, questions,
-scheduled review, and a focus timer. Manual study works without a model.
+## What would I try first?
 
-Explore a topic with Wikipedia search, or bring your own material. Keep one
-active study workspace, practice its source-linked cards, and return to due
-reviews. Focus sessions earn credits for the focus collection; the study journal
-records time spent learning.
-
-Optional local AI uses [Ollama](https://ollama.com/download): draft → source checks
-→ model review → at most one revision → human review before saving.
-Models are not bundled, and generated answers can still be wrong.
+Import a short reading from a PDF, DOCX, text or Markdown file. Try a card before revealing the answer. If you're unsure, check the passage. I treat the rating as a reminder of what to revisit. I wouldn't use it as proof that I've learned the topic.
 
 ![Practice with the included example set](docs/study-cards.png)
 
-[Build and test](docs/development.md) · [Security and data limits](SECURITY.md) ·
-[Release checklist](docs/release-checklist.md) · [MIT license](LICENSE) · [Dependency notices](THIRD_PARTY_NOTICES.txt)
+StudyStep keeps one active workspace. You can return to scheduled reviews, search Wikipedia when you're online or use the focus timer. The journal records time spent studying.
 
-Version 0.3.2 documents the regular desktop product. See the
-[release provenance](docs/release-0.3.2.md) for the source recovery and validation.
+## Can I trust a generated question?
+
+I wouldn't take one at face value. In [one test](tests/refinement.test.mjs), a reviewer supplies a convincing quotation that isn't in the reading. The check should reject it. A harder case is a real quote used to justify the wrong answer. That's why I want to see the passage before saving the question.
+
+Optional drafting uses a separately installed local [Ollama](https://ollama.com/download) model. After source checks and model review, the app allows at most one revision before asking you to review the draft.
+
+[Build and test](docs/development.md) · [Security and data limits](SECURITY.md) · [Release checklist](docs/release-checklist.md) · [MIT license](LICENSE) · [Dependency notices](THIRD_PARTY_NOTICES.txt)
+
+The [0.3.2 notes](docs/release-0.3.2.md) explain how I recovered and checked the source for the published build.
