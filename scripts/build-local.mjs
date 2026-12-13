@@ -4,18 +4,14 @@ import { fileURLToPath } from "node:url";
 import { build } from "vite";
 import ts from "typescript";
 process.chdir(fileURLToPath(new URL("../", import.meta.url)));
+// Packaging uses the same list so leftover development files stay out.
+export const consumerModules = [
+  "study", "generate", "local-study", "focus", "review", "selection", "card-review",
+];
+
 export async function buildLocal() {
   await mkdir(".runtime/local-server", { recursive: true });
-  for (const name of [
-    "study",
-    "generate",
-    "local-study",
-    "focus",
-    "review",
-    "selection",
-    "card-review",
-    "agent-workflow",
-  ]) {
+  for (const name of [...consumerModules, "agent-workflow"]) {
     const source = await readFile(`lib/${name}.ts`, "utf8");
     const compiled = ts
       .transpileModule(source, {

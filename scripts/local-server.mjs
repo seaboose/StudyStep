@@ -23,7 +23,6 @@ import { createDraftStore } from "./draft-store.mjs";
 import { selectPassages } from "../.runtime/local-server/selection.mjs";
 import { createTopicFollows } from "./topic-follows.mjs";
 import { searchTopics, topicSource } from "./topic-search.mjs";
-import { createAgentStore } from "./agent-workflow.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 export async function createLocalServer({
@@ -46,7 +45,7 @@ export async function createLocalServer({
     controller = null,
     generationBusy = false;
   const agentStore = agentsEnabled
-    ? createAgentStore({
+    ? (await import("./agent-workflow.mjs")).createAgentStore({
         dataDir,
         loadWorkspace: load,
         saveWorkspace: save,

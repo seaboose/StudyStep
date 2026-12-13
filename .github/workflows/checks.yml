@@ -69,6 +69,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm test:developer
+      - if: runner.os == 'Windows'
+        run: pnpm --dir desktop install --frozen-lockfile
+      - if: runner.os == 'Windows'
+        run: pnpm build
+        env:
+          STUDYSTEP_CHANNEL: development
+      - if: runner.os == 'Windows'
+        run: node tests/agents-ui-smoke.mjs
       - if: always()
         uses: actions/upload-artifact@v4
         with:

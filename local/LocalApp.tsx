@@ -1,6 +1,6 @@
 import SectionNavigation from "./SectionNavigation";
 import { downloadJson } from "../lib/download";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
 import {
   ArrowRight,
   BookOpen,
@@ -19,8 +19,11 @@ import StudyApp from "../app/study-app";
 import { SPECIES } from "../lib/focus";
 import { useFocus } from "./focus/useFocus";
 import LearningPattern from "./focus/Tree";
-import AgentWorkspace from "./AgentWorkspace";
 import "./focus/focus.css";
+
+const AgentWorkspace = import.meta.env.STUDYSTEP_DEVELOPER
+  ? lazy(() => import("./AgentWorkspace"))
+  : null;
 
 type Page = "today" | "study" | "garden" | "journal" | "agents";
 const minutes = (ms: number) => Math.floor(ms / 60000);
@@ -34,6 +37,7 @@ export default function LocalApp() {
   const [page, setPage] = useState<Page>("study");
   const [agentsEnabled, setAgentsEnabled] = useState(false);
   useEffect(() => {
+    if (!AgentWorkspace) return;
     const controller = new AbortController();
     void fetch("/api/features", { signal: controller.signal })
       .then(async (response) => response.ok ? response.json() : { agents: false })
@@ -66,7 +70,7 @@ export default function LocalApp() {
     : duration * 60000;
   const nav = [
     { id: "study", label: "Study", icon: BookOpen },
-    ...(agentsEnabled ? [{ id: "agents" as const, label: "Learning agents", icon: Sparkles }] : []),
+    ...(AgentWorkspace && agentsEnabled ? [{ id: "agents" as const, label: "Learning agents", icon: Sparkles }] : []),
     { id: "today", label: "Focus timer", icon: Timer },
     { id: "garden", label: "Focus collection", icon: Sparkles },
     { id: "journal", label: "Study journal", icon: History },
@@ -148,7 +152,13 @@ export default function LocalApp() {
       <div hidden={page !== "study"} className="retained-study">
         <StudyApp />
       </div>
-      {agentsEnabled && <main id={page === "agents" ? "desktop-main" : undefined} hidden={page !== "agents"} tabIndex={-1}><AgentWorkspace active={page === "agents"} onStudy={() => setPage("study")} /></main>}
+      {AgentWorkspace && agentsEnabled && (
+        <main id={page === "agents" ? "desktop-main" : undefined} hidden={page !== "agents"} tabIndex={-1}>
+          <Suspense fallback={<p role="status">Loading learning agents…</p>}>
+            <AgentWorkspace active={page === "agents"} onStudy={() => setPage("study")} />
+          </Suspense>
+        </main>
+      )}
       {page !== "study" && page !== "agents" && (
         <main id="desktop-main" className="focus-main" tabIndex={-1}>
           {!state && !focus.error && <p role="status">Loading your saved focus sessions…</p>}

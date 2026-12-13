@@ -1,6 +1,6 @@
 import { _electron as electron } from "playwright";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, mkdir } from "node:fs/promises";
+import { mkdtemp, readFile, mkdir, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -37,6 +37,21 @@ async function open() {
 }
 try {
   let page = await open();
+  const feature = await page.evaluate(async () => ({
+    agents: (await (await fetch("/api/features")).json()).agents,
+    status: (await fetch("/api/agents")).status,
+  }));
+  assert.deepEqual(feature, { agents: false, status: 404 });
+  if (process.env.STUDYSTEP_TEST_EXE) {
+    const root = await app.evaluate(({ app }) => app.getAppPath());
+    for (const dir of ["scripts", ".runtime/local-server", ".local-dist/assets"]) {
+      const files = await readdir(path.join(root, dir));
+      const unexpected = files.filter((name) =>
+        /^(?:agent-|AgentWorkspace|advanced-generation|answer-candidates|question-quality)/.test(name),
+      );
+      assert.deepEqual(unexpected, [], `Development files in ${dir}`);
+    }
+  }
   await page.locator('input[type="file"][multiple]').setInputFiles([
     {
       name: "Network notes.pdf",

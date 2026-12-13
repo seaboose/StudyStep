@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { packager } from "@electron/packager";
-import { buildLocal } from "../scripts/build-local.mjs";
+import { buildLocal, consumerModules } from "../scripts/build-local.mjs";
 // Packaging always regenerates production assets, even after a Dev session.
 delete process.env.STUDYSTEP_CHANNEL;
 await buildLocal();
@@ -23,11 +23,6 @@ for (const name of [
   "scripts/local-server.mjs",
   "scripts/local-model.mjs",
   "scripts/local-generation.mjs",
-  "scripts/agent-workflow.mjs",
-  "scripts/agent-evidence.mjs",
-  "scripts/advanced-generation.mjs",
-  "scripts/question-quality.mjs",
-  "scripts/answer-candidates.mjs",
   "scripts/draft-store.mjs",
   "scripts/generation-quality.mjs",
   "scripts/focus-store.mjs",
@@ -36,7 +31,7 @@ for (const name of [
   "scripts/topic-follows.mjs",
   "desktop/main.mjs",
   "desktop/icon.ico",
-  ".runtime/local-server",
+  ...consumerModules.map((name) => `.runtime/local-server/${name}.mjs`),
 ]) {
   const target = path.join(staging, name);
   await mkdir(path.dirname(target), { recursive: true });
