@@ -146,7 +146,7 @@ export default function LocalApp() {
         </aside>
       )}
       <div hidden={page !== "study"} className="retained-study">
-        <StudyApp local />
+        <StudyApp />
       </div>
       {agentsEnabled && <main id={page === "agents" ? "desktop-main" : undefined} hidden={page !== "agents"} tabIndex={-1}><AgentWorkspace active={page === "agents"} onStudy={() => setPage("study")} /></main>}
       {page !== "study" && page !== "agents" && (

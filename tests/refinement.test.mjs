@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { removeSource } from "../.runtime/local-server/selection.mjs";
 import { emptyWorkspace } from "../.runtime/local-server/study.mjs";
 import {
   retainReviewed,
@@ -426,4 +427,25 @@ test("complete answer phrases and preposition-ending questions are not treated a
     );
     assert.deepEqual(qualityProblems(g), [], answer);
   }
+});
+
+test("removing a reading unlinks only its citations and preserves practice", () => {
+  const other = { ...source, id: "other", passages: [{ ...source.passages[0], id: "p3" }] };
+  const data = {
+    ...emptyWorkspace(), sources: [source, other], guide: guide(),
+    selectedPassageIds: ["p1", "p3"], attempts: [{ questionId: "prior" }],
+  };
+  const keep = { passageId: "p3", quote };
+  for (const item of [...data.guide.units, ...data.guide.questions]) {
+    item.citations = [{ passageId: "p1", quote }, keep];
+  }
+  const before = structuredClone(data);
+  const next = removeSource(data, source.id);
+  assert.deepEqual(data, before);
+  assert.deepEqual(next.sources, [other]);
+  assert.deepEqual(next.selectedPassageIds, ["p3"]);
+  assert.deepEqual(next.attempts, data.attempts);
+  assert.deepEqual(next.guide.units[0].citations, [keep]);
+  assert.deepEqual(next.guide.questions[0].citations, [keep]);
+  assert.equal(removeSource(next, source.id), next);
 });

@@ -44,7 +44,7 @@ import PracticeNext from "../local/PracticeNext";
 import Flashcards from "../local/Flashcards";
 import "../local/learning.css";
 import SectionPicker from "../local/SectionPicker";
-import { selectPassages, GENERATION_LIMIT } from "../lib/selection";
+import { removeSource, selectPassages, GENERATION_LIMIT } from "../lib/selection";
 import SectionNavigation from "../local/SectionNavigation";
 import { downloadText } from "../lib/download";
 import LocalTools from "../local/tools";
@@ -109,7 +109,7 @@ function Modal({
     </dialog>
   );
 }
-export default function StudyApp({ local = false }: { local?: boolean }) {
+export default function StudyApp() {
   const [data, setData] = useState<Workspace>(emptyWorkspace),
     [tab, setTab] = useState<Tab>("materials");
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [tab]);
@@ -238,7 +238,6 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
       });
       if (job?.status === "running") setGeneration(true);
       if (
-        local &&
         job?.status === "draft" &&
         job.draft &&
         job.revision === r.revision
@@ -260,7 +259,6 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
     };
   }, []);
   useEffect(() => {
-    if (!local) return;
     function workspaceChanged() {
       // An agent acceptance is another writer. Keep any local unsaved work
       // visible instead of silently adopting a new workspace over it.
@@ -272,9 +270,9 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
     }
     window.addEventListener("studystep:workspace-changed", workspaceChanged);
     return () => window.removeEventListener("studystep:workspace-changed", workspaceChanged);
-  }, [local]);
+  }, []);
   useEffect(() => {
-    if (!local || !loaded || aiReady) return;
+    if (!loaded || aiReady) return;
     let cancelled = false,
       tries = 0;
     const retry = setInterval(async () => {
@@ -293,7 +291,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
       cancelled = true;
       clearInterval(retry);
     };
-  }, [local, loaded, aiReady]);
+  }, [loaded, aiReady]);
   async function persist() {
     if (conflict.current)
       throw new Error("Reload your workspace before making more changes.");
@@ -314,7 +312,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
         saved.current = encoded;
       }
       setSaving("All changes saved");
-      if (local) window.dispatchEvent(new Event("studystep:progress-saved"));
+      window.dispatchEvent(new Event("studystep:progress-saved"));
     };
     const promise = work();
     savePromise.current = promise;
@@ -375,7 +373,6 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
           setAiReady(r.aiReady);
           setGeneration(false);
           if (
-            local &&
             job.status === "draft" &&
             job.draft &&
             job.revision === r.revision
@@ -431,8 +428,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
       }
       if (accepted.length) {
         update((d) => ({
-          ...(local ? d : emptyWorkspace()),
-          title: d.title,
+          ...d,
           sources: [...d.sources, ...accepted],
         }));
         setNotice(
@@ -466,8 +462,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
       );
       if (s.passages.length > 300) throw new Error("Use a shorter excerpt.");
       update((d) => ({
-        ...(local ? d : emptyWorkspace()),
-        title: d.title,
+        ...d,
         sources: [...d.sources, s],
       }));
       setNotes(false);
@@ -479,63 +474,45 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
       setError((e as Error).message);
     }
   }
-  function withSourceChange(run: () => void) {
-    if (data.guide && !local)
-      setConfirm({
-        text: "Changing materials clears the current guide and practice progress so old citations cannot be mistaken for current ones. Continue?",
-        run,
-      });
-    else run();
-  }
   async function generate() {
     if (locked) return;
-    const run = async () => {
-      setError("");
-      setNotice("");
-      setBusy("Saving your material…");
-      try {
-        validateSources(stateRef.current.sources);
-        if (local) selectPassages(stateRef.current.sources, selection);
-        await persist();
-        setBusy("");
-        setGenerationStage("Writing draft…");
-        setGeneration(true);
-        const r = await api("/api/generate", {
-          method: "POST",
-          body: JSON.stringify({
-            jobId: crypto.randomUUID(),
-            revision: revision.current,
-            ...(local ? { passageIds: selection } : {}),
-          }),
-        });
-        if (!activeRef.current) return;
-        if (local && r.draft) {
-          setLocalDraft({ guide: r.draft, problems: r.reviewProblems || [] });
-          setNotice(
-            "Your local draft is ready to review. Your saved set has not changed.",
-          );
-        } else {
-          adopt(r.data, r.revision);
-          setTab("guide");
-          setNotice(
-            "Your guide and questions are ready. Check the sources as you study.",
-          );
-        }
-      } catch (e) {
-        setError((e as Error).message);
-      } finally {
-        setBusy("");
-        setGeneration(false);
-      }
-    };
-    if (data.guide && !local)
-      setConfirm({
-        text: "Generate a fresh guide? This replaces the current guide and resets its practice progress. Your sources stay saved.",
-        run: () => {
-          void run();
-        },
+    setError("");
+    setNotice("");
+    setBusy("Saving your material…");
+    try {
+      validateSources(stateRef.current.sources);
+      selectPassages(stateRef.current.sources, selection);
+      await persist();
+      setBusy("");
+      setGenerationStage("Writing draft…");
+      setGeneration(true);
+      const r = await api("/api/generate", {
+        method: "POST",
+        body: JSON.stringify({
+          jobId: crypto.randomUUID(),
+          revision: revision.current,
+          passageIds: selection,
+        }),
       });
-    else await run();
+      if (!activeRef.current) return;
+      if (r.draft) {
+        setLocalDraft({ guide: r.draft, problems: r.reviewProblems || [] });
+        setNotice(
+          "Your local draft is ready to review. Your saved set has not changed.",
+        );
+      } else {
+        adopt(r.data, r.revision);
+        setTab("guide");
+        setNotice(
+          "Your guide and questions are ready. Check the sources as you study.",
+        );
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy("");
+      setGeneration(false);
+    }
   }
   function useTopic(source: Source) {
     const run = async () => {
@@ -663,25 +640,13 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
   const sections = [
     {
       id: "materials",
-      label: local ? "Create a set" : "Materials",
+      label: "Create a set",
       icon: FolderOpen,
     },
     { id: "guide", label: "Study guide", icon: BookOpen },
     { id: "practice", label: "Practice", icon: CircleHelp },
-    ...(local
-      ? [
-          {
-            id: "cards" as const,
-            label: "Flashcards",
-            icon: Layers3,
-          },
-          {
-            id: "trail" as const,
-            label: "Recall practice",
-            icon: Sparkles,
-          },
-        ]
-      : []),
+    { id: "cards", label: "Flashcards", icon: Layers3 },
+    { id: "trail", label: "Recall practice", icon: Sparkles },
   ] as const;
   const answered = new Set(data.attempts.map((a) => a.questionId)).size,
     correct = guide
@@ -697,7 +662,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
           <span className="brand-mark">
             <Layers3 size={23} />
           </span>
-          StudyStep<span className="beta">{local ? "LOCAL" : "BETA"}</span>
+          StudyStep<span className="beta">LOCAL</span>
         </a>
         <div className="sidebar-label">YOUR STUDY SPACE</div>
         <button className="project" onClick={() => setTab("materials")}>
@@ -705,7 +670,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
           <span>
             <strong>Study set</strong>
             <small>
-              {!loaded ? "Loading saved set…" : loadFailed ? "Saved set unavailable" : <>{data.sources.length} source{data.sources.length === 1 ? "" : "s"} · {local ? "on this computer" : "private"}</>}
+              {!loaded ? "Loading saved set…" : loadFailed ? "Saved set unavailable" : <>{data.sources.length} source{data.sources.length === 1 ? "" : "s"} · {"on this computer"}</>}
             </small>
           </span>
         </button>
@@ -714,9 +679,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
           <div className="privacy">
             <ShieldCheck size={16} />
             <span>
-              {local
-                ? "Saved on this computer"
-                : "Only you can access this space"}
+              Saved on this computer
             </span>
           </div>
         </div>
@@ -750,23 +713,21 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
           </div>
         </header>
         <main id="main" className="main" tabIndex={-1} aria-busy={!loaded}>
-          {local && (
-            <LocalTools
-              data={data}
-              locked={locked}
-              compact
-              save={saveLocalSet}
-              onReady={setAiReady}
-              aiDraft={localDraft}
-              dismissDraft={() => {
-                setLocalDraft(null);
-                void api("/api/generate", {
-                  method: "DELETE",
-                  body: "{}",
-                }).catch(() => {});
-              }}
-            />
-          )}
+          <LocalTools
+            data={data}
+            locked={locked}
+            compact
+            save={saveLocalSet}
+            onReady={setAiReady}
+            aiDraft={localDraft}
+            dismissDraft={() => {
+              setLocalDraft(null);
+              void api("/api/generate", {
+                method: "DELETE",
+                body: "{}",
+              }).catch(() => {});
+            }}
+          />
           {error && (
             <div className="alert error" role="alert">
               <span>{error}</span>
@@ -813,26 +774,22 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
               <Loader2 className="spin" size={21} />
               <div>
                 <strong>
-                  {local
-                    ? generationStage
-                    : "Building your guide and checking its sources"}
+                  {generationStage}
                 </strong>
                 <p>
                   This can take a few minutes. Your materials are saved; you can
                   return to this page.
-                  {local && (
-                    <button
-                      className="text-button"
-                      onClick={() =>
-                        void api("/api/generate", {
-                          method: "DELETE",
-                          body: "{}",
-                        })
-                      }
-                    >
-                      Cancel generation
-                    </button>
-                  )}
+                  <button
+                    className="text-button"
+                    onClick={() =>
+                      void api("/api/generate", {
+                        method: "DELETE",
+                        body: "{}",
+                      })
+                    }
+                  >
+                    Cancel generation
+                  </button>
                 </p>
               </div>
             </div>
@@ -848,36 +805,34 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
                   </p>
                 </div>
               </section>
-              {local && (
-                <div
-                  className="learning-entry"
-                  aria-label="Choose how to create a study set"
+              <div
+                className="learning-entry"
+                aria-label="Choose how to create a study set"
+              >
+                <button
+                  className={entry === "upload" ? "selected" : ""}
+                  aria-pressed={entry === "upload"}
+                  onClick={() => setEntry("upload")}
                 >
-                  <button
-                    className={entry === "upload" ? "selected" : ""}
-                    aria-pressed={entry === "upload"}
-                    onClick={() => setEntry("upload")}
-                  >
-                    <Upload size={23} />
-                    <strong>Upload a file</strong>
-                    <span>PDF, DOCX, TXT or MD</span>
-                  </button>
-                  <button
-                    className={entry === "topic" ? "selected" : ""}
-                    aria-pressed={entry === "topic"}
-                    onClick={() => setEntry("topic")}
-                  >
-                    <Sparkles size={23} />
-                    <strong>Search a topic</strong>
-                    <span>Find a Wikipedia overview</span>
-                  </button>
-                </div>
-              )}
-              {local && entry === "topic" && (
+                  <Upload size={23} />
+                  <strong>Upload a file</strong>
+                  <span>PDF, DOCX, TXT or MD</span>
+                </button>
+                <button
+                  className={entry === "topic" ? "selected" : ""}
+                  aria-pressed={entry === "topic"}
+                  onClick={() => setEntry("topic")}
+                >
+                  <Sparkles size={23} />
+                  <strong>Search a topic</strong>
+                  <span>Find a Wikipedia overview</span>
+                </button>
+              </div>
+              {entry === "topic" && (
                 <TopicSearch locked={locked} onUse={useTopic} />
               )}
-              {local && <FollowedSources />}
-              {local && (guide || data.sources.length > 0) && (
+              <FollowedSources />
+              {(guide || data.sources.length > 0) && (
                 <RelatedTopics key={JSON.stringify([guide?.title, guide?.units.map(u=>u.title), data.sources.map(s=>s.id)])}
                   data={data} locked={locked} onDecision={item=>update(d=>({
                     ...d, relatedTopics:[...(d.relatedTopics ?? []).filter(t=>t.pageId!==item.pageId),item]
@@ -885,7 +840,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
               )}
               <div
                 className="materials-layout"
-                hidden={local && entry === "topic"}
+                hidden={entry === "topic"}
               >
                 <section>
                   <div
@@ -900,7 +855,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
                       setDragging(false);
                       if (!locked) {
                         const files = Array.from(e.dataTransfer.files);
-                        withSourceChange(() => void importFiles(files));
+                        void importFiles(files);
                       }
                     }}
                   >
@@ -917,7 +872,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
                       className="primary"
                       disabled={locked}
                       onClick={() =>
-                        withSourceChange(() => fileRef.current?.click())
+                        fileRef.current?.click()
                       }
                     >
                       <Plus size={17} />
@@ -940,7 +895,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
                   <div className="import-options">
                     <button
                       className="text-button"
-                      onClick={() => withSourceChange(() => setNotes(true))}
+                      onClick={() => setNotes(true)}
                       disabled={locked}
                     >
                       <FileText size={16} />
@@ -994,10 +949,8 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
                                 checked={s.role === "assignment"}
                                 disabled={locked}
                                 onChange={() =>
-                                  withSourceChange(() =>
-                                    update((d) => ({
-                                      ...(local ? d : emptyWorkspace()),
-                                      title: d.title,
+                                  update((d) => ({
+                                      ...d,
                                       sources: d.sources.map((x) =>
                                         x.id === s.id
                                           ? {
@@ -1009,8 +962,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
                                             }
                                           : x,
                                       ),
-                                    })),
-                                  )
+                                    }))
                                 }
                               />
                               Assigned study guide
@@ -1029,59 +981,9 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
                             aria-label={`Remove ${s.name}`}
                             onClick={() =>
                               setConfirm({
-                                text: local
-                                  ? `Remove “${s.name}”? Source links to this material will be removed. Your study content and practice progress will stay.`
-                                  : `Remove “${s.name}”? Any existing guide and practice progress will also be cleared.`,
+                                text: `Remove “${s.name}”? Source links to this material will be removed. Your study content and practice progress will stay.`,
                                 run: () =>
-                                  update((d) => {
-                                    const removed = new Set(
-                                      s.passages.map((p) => p.id),
-                                    );
-                                    return local
-                                      ? {
-                                          ...d,
-                                          sources: d.sources.filter(
-                                            (x) => x.id !== s.id,
-                                          ),
-                                          guide: d.guide
-                                            ? {
-                                                ...d.guide,
-                                                units: d.guide.units.map(
-                                                  (u) => ({
-                                                    ...u,
-                                                    citations:
-                                                      u.citations.filter(
-                                                        (c) =>
-                                                          !removed.has(
-                                                            c.passageId,
-                                                          ),
-                                                      ),
-                                                  }),
-                                                ),
-                                                questions:
-                                                  d.guide.questions.map(
-                                                    (q) => ({
-                                                      ...q,
-                                                      citations:
-                                                        q.citations.filter(
-                                                          (c) =>
-                                                            !removed.has(
-                                                              c.passageId,
-                                                            ),
-                                                        ),
-                                                    }),
-                                                  ),
-                                              }
-                                            : null,
-                                        }
-                                      : {
-                                          ...emptyWorkspace(),
-                                          title: d.title,
-                                          sources: d.sources.filter(
-                                            (x) => x.id !== s.id,
-                                          ),
-                                        };
-                                  }),
+                                  update((d) => removeSource(d, s.id)),
                               })
                             }
                           >
@@ -1091,7 +993,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
                       ))}
                     </div>
                   )}
-                  {local && data.sources.length > 0 && (
+                  {data.sources.length > 0 && (
                     <SectionPicker
                       sources={data.sources}
                       selected={selection}
@@ -1101,15 +1003,13 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
                   )}
                   <p className="storage-note">
                     <ShieldCheck size={14} />
-                    {local
-                      ? "Materials and progress are saved in this app’s local data folder. Optional AI generation stays on this computer."
-                      : "Extracted text is saved in your private workspace. Original files stay on your device. Optional generation uses your local model."}
+                    Materials and progress are saved in this app’s local data folder. Optional AI generation stays on this computer.
                   </p>
                 </section>
                 <aside className="right-rail">
                   <div className="next-step">
                     <h2>Generate a draft</h2>
-                    {local && <p className="draft-help">You can also write a set without AI: open Study-set tools, then Create study set.</p>}
+                    <p className="draft-help">You can also write a set without AI: open Study-set tools, then Create study set.</p>
                     <p className="draft-help">
                       Check your materials first. You can review and edit the
                       draft before saving.
@@ -1120,32 +1020,24 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
                         locked ||
                         !data.sources.length ||
                         !aiReady ||
-                        (local && !selectionValid)
+                        !selectionValid
                       }
                       onClick={() => void generate()}
                     >
                       <Sparkles size={17} />
-                      {local
-                        ? "Generate study set"
-                        : data.guide
-                          ? "Generate a new guide"
-                          : "Create my study guide"}
+                      Generate study set
                       <ArrowRight size={17} />
                     </button>
-                    {local && data.sources.length > 0 && !selectionValid && (
+                    {data.sources.length > 0 && !selectionValid && (
                       <p role="status" className="local-error">
                         Choose 50–12,000 characters in “Choose sections”,
                         including supporting material.
                       </p>
                     )}
                     <p className="generation-note">
-                      {local
-                        ? !aiReady
+                      {!aiReady
                           ? "Local AI is not connected. Open Local AI in Study-set tools to choose a downloaded model."
-                          : "Uses the selected sections, up to 12,000 characters. Your full materials stay saved."
-                        : !aiReady
-                          ? "AI connection pending. Uploads and source previews work now."
-                          : "Creates up to 6 topics and 12 questions. No timer, no pressure."}
+                          : "Uses the selected sections, up to 12,000 characters. Your full materials stay saved."}
                     </p>
                     {!aiReady && (
                       <button
@@ -1159,9 +1051,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
                             setNotice(
                               r.aiReady
                                 ? "AI is connected. You can generate your guide."
-                                : local
-                                  ? "Choose a model in Local AI. You can create and import sets without it."
-                                  : "API setup is not complete yet. Your materials are saved.",
+                                : "Choose a model in Local AI. You can create and import sets without it.",
                             );
                           } catch (e) {
                             setError((e as Error).message);
@@ -1195,9 +1085,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
                   <h1>{guide?.title || "Your study guide"}</h1>
                   <p>
                     {guide
-                      ? local
-                        ? `${guide.units.length} topic${guide.units.length === 1 ? "" : "s"} · ${guide.questions.length} practice question${guide.questions.length === 1 ? "" : "s"}. Edit this set at any time.`
-                        : `${guide.units.length} small topics. Open any source to see where an idea comes from.`
+                      ? `${guide.units.length} topic${guide.units.length === 1 ? "" : "s"} · ${guide.questions.length} practice question${guide.questions.length === 1 ? "" : "s"}. Edit this set at any time.`
                       : "Create a set to view its study guide."}
                   </p>
                 </div>
@@ -1213,9 +1101,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
                   <BookOpen size={36} />
                   <h2>No study guide yet</h2>
                   <p>
-                    {local
-                      ? "Use Create study set or Import set above. Add source material only if you want to use local AI."
-                      : "Add your reading or notes, then create a guide with clear explanations and source references."}
+                    Use Create study set or Import set above. Add source material only if you want to use local AI.
                   </p>
                   <button
                     className="primary"
@@ -1378,9 +1264,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
                     )}
                   </div>
                   <p className="ai-footnote">
-                    {local
-                      ? "Review your study set against your materials. Imported and manually edited content is not automatically verified. Local AI checks can also miss mistakes."
-                      : "AI-generated study support. Quotes are checked against sources, and a second AI pass checks content. These checks do not guarantee accuracy or full exam coverage."}
+                    Review your study set against your materials. Imported and manually edited content is not automatically verified. Local AI checks can also miss mistakes.
                   </p>
                 </>
               )}
@@ -1408,9 +1292,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
                       : "Your practice starts with a study set."}
                   </h2>
                   <p>
-                    {local
-                      ? "Use the study-set editor above to add questions, or import a study set."
-                      : "Create a study guide first. Each question will connect back to the material you added."}
+                    Use the study-set editor above to add questions, or import a study set.
                   </p>
                   <button
                     className="primary"
@@ -1577,7 +1459,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
                     </div>
                   </section>
                   <aside className="practice-aside">
-                    {local && guide.questions.every(q => data.attempts.some(a => a.questionId === q.id)) && (
+                    {guide.questions.every(q => data.attempts.some(a => a.questionId === q.id)) && (
                       <PracticeNext key={guide.questions.map(q => q.id).join(",")} guide={guide} attempts={data.attempts}
                         assessments={data.topicAssessments} disabled={locked}
                         onAssessment={(id, value) => update(d => {
@@ -1659,7 +1541,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
               )}
             </>
           )}
-          {local && loaded && !loadFailed && (tab === "cards" || tab === "trail") && (
+          {loaded && !loadFailed && (tab === "cards" || tab === "trail") && (
             <Flashcards
               key={JSON.stringify([data.guide, data.sources])}
               data={data}
