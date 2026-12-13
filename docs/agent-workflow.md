@@ -219,4 +219,3 @@ Shadow mode mirrors 5% of eligible inputs to a separate read-only state store wi
 6. **Measured extensions:** read-only shadow mode, optional Slack, optional browser/code sandbox adapters, and the three public writeups. Acceptance: published measurements include limitations and failed trajectories, not only a successful demo.
 
 The first Dev implementation now delivers a user-assigned learning task through the existing Node service: durable task records, scoped research, local schema-constrained author/reviewer calls, bounded repairs, approval, preserved study progress, and explicit next-step generation. See `scripts/agent-workflow.mjs`, `lib/agent-workflow.ts`, and [the current Dev guide](agents-dev.md). The larger Python swarm, full learner profile, topic monitoring, exact token accounting, and autonomous maintenance remain future work. The Ollama-only provider boundary stays intact until a hosted-provider configuration is explicitly chosen.
-
