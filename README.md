@@ -1,8 +1,12 @@
 # StudyStep
 
-StudyStep turns your own notes into source-linked study guides, flashcards and practice questions. Its Windows desktop app stores study progress locally.
+I built StudyStep to learn how to check a practice answer against what I read. I can open the source passage for a question and decide whether its wording supports the answer. The Windows app saves progress locally.
 
-[Download the latest published Windows release](https://github.com/seaboose/StudyStep/releases/latest) · [Release notes for 0.4.0](docs/release-0.4.0.md)
+**This branch is a 0.4.0 candidate.** [Download Windows 0.3.2](https://github.com/seaboose/StudyStep/releases/tag/v0.3.2) · [Changes under review](docs/release-0.4.0.md)
+
+## What if a draft looks convincing but quotes the wrong text?
+
+The [review test](tests/refinement.test.mjs) starts with a supported answer and substitutes a quotation missing from the source. The review must fail. I also check whether a draft still belongs to the study set on screen. [Follow the saved revision through the code](docs/development.md#how-do-i-trace-a-draft).
 
 Extract the whole ZIP, then open **StudyStep.exe**. The app is unsigned. Manual study works offline. Wikipedia features need internet. Optional AI drafting uses a separately installed local Ollama model.
 
