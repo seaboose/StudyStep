@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { currentDraft } from "../.runtime/local-server/local-study.mjs";
 import { removeSource } from "../.runtime/local-server/selection.mjs";
 import { emptyWorkspace } from "../.runtime/local-server/study.mjs";
 import {
@@ -448,4 +449,14 @@ test("removing a reading unlinks only its citations and preserves practice", () 
   assert.deepEqual(next.guide.units[0].citations, [keep]);
   assert.deepEqual(next.guide.questions[0].citations, [keep]);
   assert.equal(removeSource(next, source.id), next);
+});
+
+test("a late draft belongs only to the unchanged revision that requested it", () => {
+  const job = { revision: 5, draft: guide(), reviewProblems: ["Check the source"] };
+  assert.equal(currentDraft(job, 6, false), null);
+  assert.equal(currentDraft(job, 5, true), null);
+  assert.equal(currentDraft({ revision: 5 }, 5, false), null);
+  assert.deepEqual(currentDraft(job, 5, false), {
+    guide: job.draft, problems: job.reviewProblems,
+  });
 });

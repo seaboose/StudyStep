@@ -341,3 +341,13 @@ export function newUnit(): Guide["units"][number] {
 export function newGuide(): Guide {
   return { title: "My study set", units: [newUnit()], questions: [], gaps: [] };
 }
+
+// A draft is a proposal against one saved workspace, never a replacement for it.
+export function currentDraft(
+  job: { revision: number; draft?: Guide; reviewProblems?: string[] },
+  revision: number,
+  hasUnsavedChanges: boolean,
+) {
+  if (hasUnsavedChanges || !job.draft || job.revision !== revision) return null;
+  return { guide: job.draft, problems: job.reviewProblems ?? [] };
+}
