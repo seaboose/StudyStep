@@ -451,6 +451,63 @@ test("research starts with the assigned topic and bounds expansion even if the p
   assert.deepEqual(queries, [brief.topic, `${brief.topic} Plant physiology`]);
 });
 
+test("research prefers source titles that address the goal rather than the first unrelated unused hit", async (t) => {
+  const read = [];
+  const f = await fixture(t, {
+    chat: () =>
+      Response.json({
+        done: true,
+        message: { content: JSON.stringify({ queries: [brief.topic] }) },
+      }),
+    agentDependencies: {
+      search: async () => [
+        {
+          pageId: 11,
+          title: "General behavioral methods",
+          description: "A broad overview",
+        },
+        {
+          pageId: 22,
+          title: "Plants: water movement and water loss",
+          description: "Transport and stomatal control",
+        },
+      ],
+      readSource: async (id) => {
+        read.push(id);
+        return source();
+      },
+    },
+  });
+  await f.until(await f.create());
+  assert.deepEqual(read, [22]);
+});
+
+test("an unavailable additional reference preserves a usable source and discloses limited coverage", async (t) => {
+  let searches = 0;
+  const f = await fixture(t, {
+    chat: () =>
+      Response.json({
+        done: true,
+        message: { content: JSON.stringify({ queries: ["Root uptake"] }) },
+      }),
+    agentDependencies: {
+      search: async () => {
+        if (++searches === 2) throw Error("Temporary source failure");
+        return [{ pageId: 123, title: brief.topic }];
+      },
+    },
+  });
+  const { task } = await f.until(await f.create());
+  assert.equal(task.status, "ready");
+  assert.equal(task.sources.length, 1);
+  assert(
+    task.sources[0].warnings.some((w) =>
+      w.includes("additional research source"),
+    ),
+  );
+  assert.equal((await f.workspace()).data.guide, null);
+});
+
 test("the model-call cap remains actionable when it interrupts an evidence-review batch", async (t) => {
   const calls = { total: 0, author: 0, review: 0 };
   const authored = guide([source()]);
@@ -973,7 +1030,14 @@ test("adaptation counts distinct unaided answers across task batches, excluding 
   let progress = learningProgress(tasks[0], [...tasks, unrelated], data);
   assert.equal(progress.total, 5);
   assert.equal(progress.independentCorrect, 5);
-  assert.equal(progress.level, "apply");
+  assert.equal(
+    progress.level,
+    "explain",
+    "Foundation results alone cannot skip explanation practice",
+  );
+  tasks[1].brief.level = "explain";
+  tasks[1].qualityVersion = 2;
+  assert.equal(learningProgress(tasks[0], tasks, data).level, "apply");
   data.attempts = data.attempts.slice(0, 2).concat(data.attempts.slice(3, 4));
   progress = learningProgress(tasks[0], tasks, data);
   assert.equal(progress.independentCorrect, 3);
@@ -1023,7 +1087,7 @@ test("two later clean practice batches can recover from an earlier mistake witho
   assert.equal(progress.independentCorrect, 5);
   assert.equal(
     progress.level,
-    "apply",
+    "explain",
     "later clean practice can support progression",
   );
 });
@@ -1070,4 +1134,26 @@ test("edited question or evidence invalidates its learning signal while unrelate
     learningProgress(fresh.tasks[0], fresh.tasks, fresh.data).total,
     0,
   );
+});
+
+test("reworded copies of one answer cannot inflate independent progress or bypass explanation", () => {
+  const { data, tasks } = progressFixture();
+  const key =
+    data.guide.questions[0].options[data.guide.questions[0].correctIndex].text;
+  for (const q of data.guide.questions) {
+    q.options[q.correctIndex].text = key;
+    const task = tasks.find((t) => Object.hasOwn(t.questionHashes, q.id));
+    task.questionHashes[q.id] = questionFingerprint(q, data.sources);
+  }
+  const progress = learningProgress(tasks[1], tasks, data);
+  assert.equal(progress.independentCorrect, 1);
+  assert.equal(progress.level, "foundation");
+});
+
+test("legacy explanation labels do not establish successful reasoning under the new quality checks", () => {
+  const { data, tasks } = progressFixture();
+  tasks[1].brief.level = "explain";
+  assert.equal(learningProgress(tasks[1], tasks, data).level, "explain");
+  tasks[1].qualityVersion = 2;
+  assert.equal(learningProgress(tasks[1], tasks, data).level, "apply");
 });

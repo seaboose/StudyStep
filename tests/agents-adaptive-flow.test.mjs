@@ -107,6 +107,7 @@ async function fixture(t) {
     attribution: "Deterministic test reference; no external source was fetched",
   };
   const generated = [];
+  const sourceDepths = [];
   const commands = [];
   let app;
   const fetcher = async (url, init = {}) => {
@@ -129,7 +130,10 @@ async function fixture(t) {
   };
   const dependencies = {
     search: async () => [{ pageId: 123, title: "Descriptive statistics" }],
-    readSource: async () => structuredClone(source),
+    readSource: async (_id, _fetch, options) => {
+      sourceDepths.push(options.depth);
+      return structuredClone(source);
+    },
     generate: async (sources, model, signal, transport, onStage, options) => {
       signal.throwIfAborted();
       assert.equal(model, "adaptive-fixture");
@@ -159,7 +163,11 @@ async function fixture(t) {
           ]),
         ),
       );
-      return { draft: validateGuide(draft, sources), reviewProblems: [] };
+      return {
+        draft: validateGuide(draft, sources),
+        reviewProblems: [],
+        qualityVersion: 2,
+      };
     },
   };
   async function open() {
@@ -274,6 +282,7 @@ async function fixture(t) {
     answer,
     next,
     generated,
+    sourceDepths,
     commands,
     close,
     open,
@@ -371,6 +380,16 @@ test("automatic continuation advances from foundation to explanation and applica
     f.generated.map((task) => task.level),
     ["foundation", "foundation", "explain", "apply", "foundation"],
     "The inferred level must reach the actual generation boundary",
+  );
+  assert.deepEqual(f.sourceDepths, [
+    "overview",
+    "article",
+    "article",
+    "article",
+    "article",
+  ]);
+  assert.ok(
+    f.generated.slice(1).every((task) => task.previousItems.length > 0),
   );
   for (const [index, task] of [
     first,

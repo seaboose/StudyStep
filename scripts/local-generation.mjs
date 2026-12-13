@@ -51,7 +51,12 @@ function sourcePhrase(quote, phrase) {
   );
 }
 
-export function resolveTaskDraft(raw, catalogue, maxTopics = 3) {
+export function resolveTaskDraft(
+  raw,
+  catalogue,
+  maxTopics = 3,
+  maxAnswerLength = 100,
+) {
   const evidenceIds = [...catalogue.keys()];
   if (!evidenceIds.length) throw Error("No source excerpts are available.");
   const text = (max) => z.string().min(1).max(max);
@@ -61,7 +66,7 @@ export function resolveTaskDraft(raw, catalogue, maxTopics = 3) {
       title: text(140),
       question: text(240),
       answerEvidenceId: evidenceId,
-      answerPhrase: text(100),
+      answerPhrase: text(maxAnswerLength),
       distractors: z.array(text(100)).length(2),
       citations: z.array(z.object({ evidenceId }).strict()).min(1).max(2),
     })
@@ -83,10 +88,10 @@ export function resolveTaskDraft(raw, catalogue, maxTopics = 3) {
           "answerPhrase",
           `${JSON.stringify(value.answerPhrase.slice(0, 120))} is not a complete verbatim phrase in ${value.answerEvidenceId}. Copy contiguous complete source words; do not paraphrase, change tense, or substitute a synonym.`,
         );
-      else if (selected.length > 100)
+      else if (selected.length > maxAnswerLength)
         fail(
           "answerPhrase",
-          "The original selected source phrase exceeds 100 characters. Choose a shorter complete phrase.",
+          `The original selected source phrase exceeds ${maxAnswerLength} characters. Choose a shorter complete phrase.`,
         );
     });
   const parsed = z

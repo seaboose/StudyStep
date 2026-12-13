@@ -93,7 +93,14 @@ export async function searchTopics(query, fetcher = fetch) {
       url: `https://en.wikipedia.org/?curid=${p.pageid}`,
     }));
 }
-export async function topicSource(pageId, fetcher = fetch) {
+export async function topicSource(
+  pageId,
+  fetcher = fetch,
+  { depth = "overview" } = {},
+) {
+  if (!["overview", "article"].includes(depth))
+    throw Error("Unsupported reference depth.");
+  const article = depth === "article";
   if (!Number.isSafeInteger(pageId) || pageId < 1)
     throw Error("Choose an article from the search results.");
   const result = await wiki(
@@ -101,7 +108,7 @@ export async function topicSource(pageId, fetcher = fetch) {
       pageids: String(pageId),
       prop: "extracts|pageprops",
       explaintext: "1",
-      exintro: "1",
+      ...(article ? { exsectionformat: "plain" } : { exintro: "1" }),
     },
     fetcher,
   );
@@ -113,13 +120,25 @@ export async function topicSource(pageId, fetcher = fetch) {
     p.extract.trim().length < 80
   )
     throw Error(
-      "This article has too little readable introductory text. Choose another result or upload a reading.",
+      "This article has too little readable text. Choose another result or upload a reading.",
     );
   if (p.pageprops && "disambiguation" in p.pageprops)
     throw Error(
       "This is a list of possible meanings. Choose a more specific search result.",
     );
-  if (p.extract.length > 12000)
+  let extract = p.extract;
+  if (article && extract.length > 24000) {
+    // TextExtracts caps exchars at 1200. Omit it and bound the returned text
+    // locally without clipping a sentence or its necessary qualifiers.
+    const prefix = extract.slice(0, 24000);
+    const ending = [...prefix.matchAll(/[.!?]["')\]]*(?=\s|$)/gu)].at(-1);
+    if (!ending)
+      throw Error(
+        "This article is too long without a complete readable sentence. Select a narrower reading.",
+      );
+    extract = prefix.slice(0, ending.index + ending[0].length);
+  }
+  if (!article && extract.length > 12000)
     throw Error(
       "This overview is too long for the local model. Search a narrower topic or upload a shorter excerpt.",
     );
@@ -129,15 +148,20 @@ export async function topicSource(pageId, fetcher = fetch) {
     name: p.title,
     type: "notes",
     role: "material",
-    passages: splitPassages(p.extract.trim(), id, "Wikipedia overview"),
+    passages: splitPassages(
+      extract.trim(),
+      id,
+      article ? "Wikipedia article extract" : "Wikipedia overview",
+    ),
     pageCount: 0,
     originUrl: `https://en.wikipedia.org/?curid=${pageId}`,
-    attribution:
-      "Wikipedia contributors · CC BY-SA 4.0 · introductory extract, not the complete article",
+    attribution: `Wikipedia contributors · CC BY-SA 4.0 · ${article ? "bounded article extract" : "introductory extract, not the complete article"}`,
     warnings: [
-      "Only the article introduction is included. Check the coverage and source accuracy before studying; equations and images may be omitted.",
+      article
+        ? "This bounded plain-text article extract can omit later sections, equations and images. Check coverage and source accuracy before studying."
+        : "Only the article introduction is included. Check the coverage and source accuracy before studying; equations and images may be omitted.",
     ],
     addedAt: new Date().toISOString(),
-    fingerprint: createHash("sha256").update(p.extract).digest("hex"),
+    fingerprint: createHash("sha256").update(extract).digest("hex"),
   });
 }

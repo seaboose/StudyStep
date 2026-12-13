@@ -21,6 +21,7 @@ import { localResponseAdapter } from "./local-model.mjs";
 import { generateAgentDraft } from "./advanced-generation.mjs";
 import { selectAgentEvidence } from "./agent-evidence.mjs";
 import { searchTopics, topicSource } from "./topic-search.mjs";
+import { answerFactKey, questionQualityProblems } from "./question-quality.mjs";
 
 const hash = (value) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -49,6 +50,8 @@ export function learningProgress(task, tasks, data) {
     assisted = 0,
     incorrect = 0;
   const successfulBatches = new Set();
+  const successfulFacts = new Set(),
+    explainedFacts = new Set();
   const attemptedBatches = lineage.filter((t) =>
     Object.entries(t.questionHashes).some(([id, fingerprint]) => {
       const q = questions.get(id);
@@ -74,8 +77,14 @@ export function learningProgress(task, tasks, data) {
         assisted++;
         if (recentIds.has(t.id)) recentAssisted++;
       } else if (a.selected === q.correctIndex) {
-        independentCorrect++;
-        successfulBatches.add(t.id);
+        const fact = answerFactKey(q);
+        if (!successfulFacts.has(fact)) {
+          independentCorrect++;
+          successfulFacts.add(fact);
+          successfulBatches.add(t.id);
+        }
+        if (t.brief.level === "explain" && t.qualityVersion === 2)
+          explainedFacts.add(fact);
       } else {
         incorrect++;
         if (recentIds.has(t.id)) recentIncorrect++;
@@ -90,12 +99,16 @@ export function learningProgress(task, tasks, data) {
   else if (recentIncorrect || recentAssisted) {
     level = "foundation";
     reason = `${recentIncorrect} incorrect and ${recentAssisted} assisted answers in the latest two batches suggest reinforcing the foundations with different questions. You can choose a harder challenge instead.`;
-  } else if (independentCorrect >= 5 && successfulBatches.size >= 2) {
+  } else if (
+    independentCorrect >= 5 &&
+    successfulBatches.size >= 2 &&
+    explainedFacts.size >= 1
+  ) {
     level = "apply";
-    reason = `${independentCorrect} distinct unaided correct answers across ${successfulBatches.size} accepted batches support trying an application question. This is a practice recommendation, not a mastery score.`;
+    reason = `${independentCorrect} distinct unaided correct answers across ${successfulBatches.size} accepted batches, including successful explanation practice, support trying an application question. This is a practice recommendation, not a mastery score.`;
   } else if (independentCorrect >= 3 && successfulBatches.size >= 2) {
     level = "explain";
-    reason = `${independentCorrect} distinct unaided correct answers across ${successfulBatches.size} accepted batches support trying comparisons and explanations.`;
+    reason = `${independentCorrect} distinct unaided correct answers across ${successfulBatches.size} accepted batches support trying comparisons and explanations. Complete explanation practice before automatic application.`;
   } else if (attempted)
     reason = `${independentCorrect} of ${attempted} distinct checks were correct without assistance. Gather another small batch at this level before increasing the suggested challenge.`;
   return {
@@ -454,6 +467,12 @@ export function createAgentStore({
     const previousPrompts = (current.data.guide?.units || [])
       .map((u) => u.recallPrompt)
       .slice(-60);
+    const previousItems = (current.data.guide?.questions || [])
+      .slice(-8)
+      .map((q) => ({
+        question: q.prompt,
+        answer: q.options[q.correctIndex].text,
+      }));
     if (task.brief.sourceMode === "workspace") {
       await stage(
         task.id,
@@ -470,7 +489,7 @@ export function createAgentStore({
         task.id,
         "researching",
         "Researcher",
-        "Planning topic-specific searches, then fetching Wikipedia overview snapshots.",
+        "Planning topic-specific searches, then fetching bounded Wikipedia source snapshots.",
       );
       const planSchema = {
         type: "object",
@@ -529,20 +548,69 @@ export function createAgentStore({
         .slice(0, 2);
       for (const plannedQuery of queries) {
         signal.throwIfAborted();
-        const query = norm(plannedQuery).includes(norm(task.brief.topic))
-          ? plannedQuery
-          : `${task.brief.topic} ${plannedQuery}`.slice(0, 160).trim();
-        const results = await search(query, researchFetch);
-        const chosen = results.find((r) => !pages.has(r.pageId));
-        if (!chosen) continue;
-        pages.add(chosen.pageId);
-        const source = await readSource(chosen.pageId, researchFetch);
-        sources.push(source);
+        let retrieved;
+        try {
+          const query = norm(plannedQuery).includes(norm(task.brief.topic))
+            ? plannedQuery
+            : `${task.brief.topic} ${plannedQuery}`.slice(0, 160).trim();
+          const results = await search(query, researchFetch);
+          const wanted = new Set(
+            (
+              task.brief.goal.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []
+            ).filter(
+              (word) =>
+                !/^(?:the|and|how|understand|distinguish|compare|their|what|with|under|when|change|changes|conditions)$/.test(
+                  word,
+                ),
+            ),
+          );
+          const relevance = (result) => {
+            const title = (result.title || "").toLowerCase();
+            if (!pages.size && norm(title) === norm(task.brief.topic))
+              return 1000;
+            const description = (result.description || "").toLowerCase();
+            return [...wanted].reduce(
+              (score, word) =>
+                score +
+                (title.includes(word) ? 4 : 0) +
+                (description.includes(word) ? 1 : 0),
+              0,
+            );
+          };
+          const chosen = results
+            .filter((r) => !pages.has(r.pageId))
+            .sort((a, b) => relevance(b) - relevance(a))[0];
+          if (!chosen) continue;
+          pages.add(chosen.pageId);
+          const depth =
+            task.brief.level === "foundation" && !task.parentId
+              ? "overview"
+              : "article";
+          const source = await readSource(chosen.pageId, researchFetch, {
+            depth,
+          });
+          retrieved = { source, depth };
+        } catch (error) {
+          signal.throwIfAborted();
+          if (!sources.length) throw error;
+          sources[0].warnings = [
+            ...sources[0].warnings.slice(0, 9),
+            "An additional research source could not be retrieved. This task uses only the available reference; coverage may be limited.",
+          ];
+          await stage(
+            task.id,
+            "researching",
+            "Researcher",
+            "Continuing with the available reference because an additional source could not be retrieved. Check the coverage before accepting the proposal.",
+          );
+          break;
+        }
+        sources.push(retrieved.source);
         await stage(
           task.id,
           "researching",
           "Researcher",
-          `Retrieved ${source.name}. Only its introductory extract is included.`,
+          `Retrieved ${retrieved.source.name}. ${retrieved.depth === "article" ? "A bounded article extract includes material beyond the introduction." : "Only its introductory extract is included."}`,
         );
       }
       if (!sources.length)
@@ -556,6 +624,7 @@ export function createAgentStore({
     const selected = selectAgentEvidence(sources, {
       ...task.brief,
       previousQuestions: previousPrompts.slice(-12),
+      previousItems,
       learningSignals: signals,
     });
     if (!selected.length)
@@ -588,6 +657,7 @@ export function createAgentStore({
           ...task.brief,
           adaptation: task.adaptation,
           previousQuestions: previousPrompts.slice(-12),
+          previousItems,
           learningSignals: signals,
         },
         maxAttempts: 4,
@@ -595,6 +665,13 @@ export function createAgentStore({
     );
     signal.throwIfAborted();
     const proposal = validateGuide(result.draft, sources);
+    const quality = proposal.questions.flatMap((q) =>
+      questionQualityProblems(q, task.brief.level, previousItems),
+    );
+    if (quality.length)
+      throw problem(
+        `The proposal did not establish new reasoning practice. ${quality[0]} Select deeper supporting material or retry.`,
+      );
     const existing = new Set(previousPrompts.map(norm));
     const keep = proposal.units.filter(
       (u) => !existing.has(norm(u.recallPrompt)),
@@ -634,6 +711,8 @@ export function createAgentStore({
     await update(task.id, (t) => {
       if (t.status === "cancelled") return;
       t.status = "ready";
+      if (result.qualityVersion === 2) t.qualityVersion = 2;
+      else delete t.qualityVersion;
       t.proposal = proposal;
       t.proposalHash = hash({ brief: t.brief, sources: t.sources, proposal });
       t.events = [

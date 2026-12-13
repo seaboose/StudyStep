@@ -78,7 +78,7 @@ function relationalPhrases(quote, evidenceId, goal) {
         )
           continue;
         const text = clause.slice(tokens[start].index, ending.index).trimEnd();
-        if (text.length > 100 || tokens.length - start < 2) continue;
+        if (text.length > 160 || tokens.length - start < 2) continue;
         // A predicate inside a parenthetical must not produce a dangling suffix.
         if (
           [
@@ -175,11 +175,25 @@ export function buildAnswerCandidates(evidence, task, maxBytes = 2800) {
         goal,
       );
       // Whole sentences preserve the actor and mechanism lost by predicate suffixes.
-      const complete = [...sentences.segment(item.quote)]
-        .map(({ segment }) => segment.trim().replace(/[.!?]$/, ""))
+      const sentenceTexts = [...sentences.segment(item.quote)].map(
+        ({ segment }) => segment.trim(),
+      );
+      const mainClauses = sentenceTexts.flatMap((sentence) => {
+        const marker = /,\s*(?:then|but|so)\s+/iu.exec(sentence);
+        return marker
+          ? [
+              sentence
+                .slice(marker.index + marker[0].length)
+                .trim()
+                .replace(/[.!?;]$/, ""),
+            ]
+          : [];
+      });
+      const complete = [...sentenceTexts, ...mainClauses]
+        .map((segment) => segment.replace(/[.!?]$/, ""))
         .filter(
           (text) =>
-            text.length <= 100 && !text.includes(";") && /\s/.test(text),
+            text.length <= 160 && !text.includes(";") && /\s/.test(text),
         )
         .map((text) => ({ text, evidenceId: item.evidenceId }));
       // When the source explicitly gives a mechanism, keep the whole causal claim.

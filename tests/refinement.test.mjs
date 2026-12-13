@@ -240,6 +240,14 @@ test("review cannot pass with an unchecked option, multiple possible answers, un
       p.includes("reference answer"),
     ),
   );
+  const indirect = structuredClone(checks);
+  indirect[1].optionChecks["1"].reason =
+    "This rule also applies, but less directly than the key.";
+  assert.ok(
+    validateReview({ checks: indirect }, items).some((p) =>
+      p.includes("less direct"),
+    ),
+  );
 });
 test("the app supplies a neutral cue instead of a model hint that gives away the answer", () => {
   const g = assembleDraft(
@@ -326,6 +334,66 @@ test("exact source phrases cannot end in dangling possessives or prepositions", 
         p.startsWith(`Option ${wrong + 1}:`) && p.includes("appears cut off"),
     ),
   );
+});
+
+test("a copied predicate cannot stop before a required likelihood complement", () => {
+  const g = guide();
+  const answer = "Punishment decreases the likelihood";
+  const citation = {
+    passageId: "p1",
+    quote: answer + " that a response will recur.",
+  };
+  g.units[0].recallAnswer = answer;
+  g.units[0].citations = [citation];
+  g.questions[0].citations = [citation];
+  g.questions[0].options[g.questions[0].correctIndex].text = answer;
+  assert.match(qualityProblems(g).join(" "), /required complement/);
+});
+
+test("long complete source answers keep their feedback within the existing display limit", () => {
+  const answer =
+    "A missing reward during intermittent training is a less reliable signal that rewards have stopped because unrewarded responses already occur";
+  const citation = { passageId: "p1", quote: answer + "." };
+  const g = assembleDraft(
+    {
+      title: "Reinforcement",
+      topics: [
+        {
+          title: "Reward omission",
+          question:
+            "Which relationship explains the different effects of reward omission?",
+          answer,
+          distractors: [
+            "A missing reward during intermittent training reliably signals that every reward has stopped",
+            "A missing reward during continuous training never provides a signal that rewards have stopped",
+          ],
+          citations: [{ evidenceId: "E1" }],
+        },
+      ],
+      gaps: [],
+    },
+    new Map([["E1", citation]]),
+  );
+  assert.deepEqual(qualityProblems(g), []);
+  assert(g.questions[0].options.every((o) => o.explanation.length <= 180));
+});
+
+test("a distractor cut off inside its final word cannot pass source quality checks", () => {
+  const g = guide();
+  const wrong =
+    (g.questions[0].correctIndex + 1) % g.questions[0].options.length;
+  g.questions[0].options[wrong].text = "Both responses persist when the c";
+  assert.match(qualityProblems(g).join(" "), /inside its final word/);
+});
+
+test("unexpected writing-system fragments are rejected without banning bilingual source material", () => {
+  const g = guide();
+  const q = g.questions[0];
+  q.options[(q.correctIndex + 1) % q.options.length].text =
+    "When the 奖励 stops";
+  assert(qualityProblems(g).some((p) => p.includes("writing system")));
+  q.citations[0].quote += " The bilingual glossary also includes 奖励.";
+  assert(!qualityProblems(g).some((p) => p.includes("writing system")));
 });
 
 test("complete answer phrases and preposition-ending questions are not treated as dangling answers", () => {

@@ -5,6 +5,40 @@ const task = {
   topic: "Photosynthesis",
   goal: "Explain light energy conversion and water splitting in plants.",
 };
+
+test("advanced menus retain a complete qualified relationship beyond the foundation phrase limit", () => {
+  const relationship =
+    "A missing reward during intermittent training is a less reliable signal that rewards have stopped because unrewarded responses already occur";
+  assert(relationship.length > 100 && relationship.length <= 160);
+  const evidence = [
+    { evidenceId: "E1", role: "material", quote: relationship + "." },
+  ];
+  const menu = buildAnswerCandidates(evidence, {
+    topic: "Reinforcement",
+    goal: "Explain why reward omission has different effects during intermittent training",
+    level: "explain",
+  });
+  assert(menu.some((item) => item.text === relationship));
+  assert(menu.every((item) => item.text.length <= 160));
+});
+
+test("conditional main-clause answers keep their actor instead of starting at an ambiguous predicate", () => {
+  const clause =
+    "the parents' decision to ignore the book reading will not remove the positive reinforcement (i.e., fun) the child receives from reading books";
+  const quote =
+    "For example, if a child reads books because they are fun, then " +
+    clause +
+    ".";
+  const menu = buildAnswerCandidates(
+    [{ evidenceId: "E1", role: "material", quote }],
+    {
+      topic: "Reinforcement",
+      goal: "Explain why ignoring a child's reading does not remove its intrinsic reward",
+      level: "explain",
+    },
+  );
+  assert(menu.some((item) => item.text === clause));
+});
 const evidence = [
   {
     evidenceId: "E1",

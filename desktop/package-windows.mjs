@@ -8,7 +8,9 @@ import { buildLocal } from "../scripts/build-local.mjs";
 delete process.env.STUDYSTEP_CHANNEL;
 await buildLocal();
 const root = fileURLToPath(new URL("../", import.meta.url));
-const version = JSON.parse(await readFile(path.join(root, "package.json"), "utf8")).version;
+const version = JSON.parse(
+  await readFile(path.join(root, "package.json"), "utf8"),
+).version;
 const require = createRequire(path.join(root, "package.json"));
 // New staging and release folders keep earlier usable builds intact.
 const buildId = new Date().toISOString().replace(/[:.]/g, "-");
@@ -24,6 +26,7 @@ for (const name of [
   "scripts/agent-workflow.mjs",
   "scripts/agent-evidence.mjs",
   "scripts/advanced-generation.mjs",
+  "scripts/question-quality.mjs",
   "scripts/answer-candidates.mjs",
   "scripts/draft-store.mjs",
   "scripts/generation-quality.mjs",
@@ -49,7 +52,8 @@ await writeFile(
       name: "studystep",
       productName: "StudyStep",
       version,
-      description: "A personal learning workspace for your interests, study, and progress.",
+      description:
+        "A personal learning workspace for your interests, study, and progress.",
       main: "desktop/main.mjs",
       type: "module",
       author: "Sebastian Marquez",
@@ -84,7 +88,7 @@ const executable = path.join(output[0], "StudyStep.exe");
 // Keep this machine's existing study data and model separate from the portable bundle.
 await writeFile(
   path.join(root, "Start StudyStep Desktop.cmd"),
-  `@echo off\r\ncd /d "%~dp0"\r\nstart "" "%~dp0${path.relative(root, executable)}"\r\n`,
+  `@echo off\r\nsetlocal\r\nset "ELECTRON_RUN_AS_NODE="\r\ncd /d "%~dp0" || exit /b 1\r\nstart "" "%~dp0${path.relative(root, executable)}" %* "--ollama-root=%~dp0.runtime\\ollama"\r\n`,
 );
 await writeFile(
   path.join(root, "desktop", "latest-build.json"),

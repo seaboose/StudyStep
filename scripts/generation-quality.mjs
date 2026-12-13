@@ -21,6 +21,14 @@ const containsChoice = (text, choice) =>
 export function qualityProblems(guide) {
   const problems = [];
   function check(label, text, max, sentence = false) {
+    if (
+      /\b(?:when|while|before|after|unless|until|if) (?:a|an|the)[.!?]?$/i.test(
+        text.trim(),
+      )
+    )
+      problems.push(
+        `${label}: finish the conditional clause instead of clipping it at the field limit.`,
+      );
     if (text.length > max)
       problems.push(`${label}: use at most ${max} characters.`);
     if (/\bE\d+\b/.test(text))
@@ -34,7 +42,11 @@ export function qualityProblems(guide) {
     )
       problems.push(`${label}: write a short complete sentence.`);
   }
-  function checkAnswer(label, text) {
+  function checkAnswer(label, text, citations = []) {
+    if (/\b(?:the|an|a) [b-hj-z]$/.test(text.trim()))
+      problems.push(
+        `${label}: the answer appears cut off inside its final word.`,
+      );
     // An exact source substring can still stop before a required complement.
     // Scope this check to answers; questions commonly end in a preposition.
     if (
@@ -44,6 +56,24 @@ export function qualityProblems(guide) {
     )
       problems.push(
         `${label}: the answer appears cut off after a possessive or preposition. Use a complete source phrase with its required ending.`,
+      );
+    if (
+      /\b(?:increases?|decreases?|reduces?|raises?|affects?|changes?|is|are)\b/i.test(
+        text,
+      ) &&
+      /\b(?:likelihood|probability|frequency|rate|number)[.!?]?$/i.test(text) &&
+      citations.some((c) => {
+        const at = normal(c.quote).indexOf(normal(text));
+        return (
+          at >= 0 &&
+          /^\s+(?:that|of|whether)\b/.test(
+            normal(c.quote).slice(at + normal(text).length),
+          )
+        );
+      })
+    )
+      problems.push(
+        `${label}: the answer appears cut off before its required complement. Ask a narrower question or keep the complete source relationship.`,
       );
   }
   for (const u of guide.units) {
@@ -58,7 +88,7 @@ export function qualityProblems(guide) {
       );
     check("Recall question", u.recallPrompt, 240, true);
     check("Recall answer", u.recallAnswer, 300);
-    checkAnswer("Recall answer", u.recallAnswer);
+    checkAnswer("Recall answer", u.recallAnswer, u.citations);
     u.keyPoints.forEach((p) => check("Key point", p, 180));
     if (!supportedText(u.recallAnswer, u.citations))
       problems.push(
@@ -70,11 +100,23 @@ export function qualityProblems(guide) {
       );
   }
   for (const q of guide.questions) {
+    const sourceText = q.citations.map((c) => c.quote).join(" ");
+    if (
+      q.options.some((o) =>
+        /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(o.text),
+      ) &&
+      !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(
+        sourceText,
+      )
+    )
+      problems.push(
+        `${q.id}: an option unexpectedly changes writing system. Keep complete alternatives in the language of the study material.`,
+      );
     check("Question", q.prompt, 240, true);
     check("Hint", q.hint, 160);
     q.options.forEach((o, i) => {
       check(`Option ${i + 1}`, o.text, 160);
-      checkAnswer(`Option ${i + 1}`, o.text);
+      checkAnswer(`Option ${i + 1}`, o.text, q.citations);
       check(`Option ${i + 1} explanation`, o.explanation, 180, true);
     });
     if (
@@ -253,6 +295,15 @@ export function validateReview(result, items) {
     )
       throw Error("The evidence review did not evaluate every answer choice.");
     const answers = keys.filter((k) => c.optionChecks[k].verdict === "answers");
+    for (const key of keys.filter((key) => Number(key) !== item.expectedAnswer))
+      if (
+        /\b(?:less direct(?:ly)?|as direct(?:ly)?|less specific|less precise|not as direct(?:ly)?|more directly)\b/i.test(
+          c.optionChecks[key].reason,
+        )
+      )
+        problems.push(
+          `${c.id}: option ${Number(key) + 1} may also answer the question: “${item.content.options[Number(key)]}”. Being less direct is not sufficient to make an alternative wrong.`,
+        );
     if (
       keys.some((k) => c.optionChecks[k].verdict === "uncertain") ||
       answers.length !== 1 ||
@@ -417,8 +468,12 @@ export function assembleDraft(raw, catalogue) {
           text: o.text,
           explanation:
             i === q.correctIndex
-              ? `Source answer for this question: “${answer}”.`
-              : `Compare this choice with the source answer: “${answer}”.`,
+              ? answer.length <= 140
+                ? `Source answer for this question: “${answer}”.`
+                : `Source: “${answer}”.`
+              : answer.length <= 130
+                ? `Compare this choice with the source answer: “${answer}”.`
+                : `Compare: “${answer}”.`,
         })),
         correctIndex: q.correctIndex,
         hint: "Think of the fact stated in the source section.",

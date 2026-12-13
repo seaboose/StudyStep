@@ -47,6 +47,9 @@ export function selectAgentEvidence(sources, task, budget = 2400) {
       .join(" "),
   );
   const previous = (task.previousQuestions || []).map(terms);
+  const taught = terms(
+    (task.previousItems || []).map((item) => item.answer).join(" "),
+  );
   const windows = [];
   for (const [sourceIndex, source] of sources.entries()) {
     if (source.role !== "material") continue;
@@ -95,7 +98,18 @@ export function selectAgentEvidence(sources, task, budget = 2400) {
           relevance * 3 +
           [...weak].filter((word) => words.has(word)).length * 2 +
           Math.min(relationships, 4) * 0.6 -
-          repeated * 5;
+          repeated * 5 -
+          (taught.size
+            ? ([...words].filter((word) => taught.has(word)).length /
+                Math.max(1, words.size)) *
+              10
+            : 0) +
+          (task.level === "explain" &&
+          /\b(?:because|due to|therefore|so that|unless|whereas|unlike|if)\b/i.test(
+            text,
+          )
+            ? 8
+            : 0);
         windows.push({ sourceIndex, passageIndex, text, score, relevance });
       }
     }

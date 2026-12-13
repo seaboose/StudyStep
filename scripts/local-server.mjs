@@ -75,7 +75,7 @@ export async function createLocalServer({
     } catch (e) {
       if (e.code === "ENOENT") return { data: emptyWorkspace(), revision: 0 };
       throw new Error(
-        "The local workspace could not be read. Your files were left untouched. Restore a backup or inspect .local-data/workspace.previous.json.",
+        "The local workspace could not be read. Your files were left untouched. Close StudyStep before restoring workspace.previous.json or a backup from your StudyStep data folder.",
       );
     }
   }

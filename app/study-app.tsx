@@ -232,7 +232,10 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
       setAiReady(r.aiReady);
       conflict.current = false;
       setLoaded(true);
-      const job = await api("/api/generate");
+      const job = await api("/api/generate").catch(() => {
+        setError("Your study set is loaded, but draft status could not be checked. You can keep studying. Reopen StudyStep to check for an unfinished draft.");
+        return null;
+      });
       if (job?.status === "running") setGeneration(true);
       if (
         local &&
@@ -702,8 +705,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
           <span>
             <strong>Study set</strong>
             <small>
-              {data.sources.length} source{data.sources.length === 1 ? "" : "s"}{" "}
-              · {local ? "on this computer" : "private"}
+              {!loaded ? "Loading saved set…" : loadFailed ? "Saved set unavailable" : <>{data.sources.length} source{data.sources.length === 1 ? "" : "s"} · {local ? "on this computer" : "private"}</>}
             </small>
           </span>
         </button>
@@ -747,7 +749,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
             </button>
           </div>
         </header>
-        <main id="main" className="main" tabIndex={-1}>
+        <main id="main" className="main" tabIndex={-1} aria-busy={!loaded}>
           {local && (
             <LocalTools
               data={data}
@@ -773,7 +775,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
                   <button
                     onClick={() => {
                       setError("");
-                      void reload();
+                      void reload().then(() => document.getElementById("main")?.focus());
                     }}
                   >
                     Reload workspace
@@ -789,9 +791,9 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
                     Retry save
                   </button>
                 )}
-                <button aria-label="Dismiss error" onClick={() => setError("")}>
+                {!loadFailed && !conflict.current && <button aria-label="Dismiss error" onClick={() => setError("")}>
                   <X size={16} />
-                </button>
+                </button>}
               </div>
             </div>
           )}
@@ -835,14 +837,14 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
               </div>
             </div>
           )}
-          {tab === "materials" && (
+          {!loaded && <p className="alert" role="status">Loading your saved study set…</p>}
+          {tab === "materials" && loaded && !loadFailed && (
             <>
               <section className="page-intro">
                 <div>
-                  <span className="eyebrow">YOUR INTERESTS · YOUR PACE</span>
                   <h1>What would you like to learn?</h1>
                   <p>
-                    Explore a topic or bring your own material. Build a study set, practice what matters to you, and return to what needs work.
+                    Add a reading or notes, or find a topic. Study the source, then practice what you learned.
                   </p>
                 </div>
               </section>
@@ -1107,6 +1109,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
                 <aside className="right-rail">
                   <div className="next-step">
                     <h2>Generate a draft</h2>
+                    {local && <p className="draft-help">You can also write a set without AI: open Study-set tools, then Create study set.</p>}
                     <p className="draft-help">
                       Check your materials first. You can review and edit the
                       draft before saving.
@@ -1184,7 +1187,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
               </div>
             </>
           )}
-          {tab === "guide" && (
+          {tab === "guide" && loaded && !loadFailed && (
             <>
               <div className="content-heading">
                 <div>
@@ -1383,7 +1386,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
               )}
             </>
           )}
-          {tab === "practice" && (
+          {tab === "practice" && loaded && !loadFailed && (
             <>
               <div className="content-heading">
                 <div>
@@ -1656,7 +1659,7 @@ export default function StudyApp({ local = false }: { local?: boolean }) {
               )}
             </>
           )}
-          {local && (tab === "cards" || tab === "trail") && (
+          {local && loaded && !loadFailed && (tab === "cards" || tab === "trail") && (
             <Flashcards
               key={JSON.stringify([data.guide, data.sources])}
               data={data}

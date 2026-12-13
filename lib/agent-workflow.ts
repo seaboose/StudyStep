@@ -45,6 +45,7 @@ export const agentTaskSchema = z
     questionHashes: z.record(z.string().max(300), z.string().length(64)),
     acceptedRevision: z.number().int().nonnegative().nullable(),
     adaptation: z.string().max(1000),
+    qualityVersion: z.literal(2).optional(),
   })
   .strict();
 export const agentStoreSchema = z

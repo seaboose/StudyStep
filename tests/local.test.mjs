@@ -397,8 +397,10 @@ test("advanced local calls ground the schema, bound output and keep repeated dec
   for (const [model, name, grounded] of [
     ["qwen3.5:9b", "advanced_review", true],
     ["qwen3.5:9b", "advanced_question", true],
+    ["qwen3.5:9b", "advanced_candidates", true],
     ["qwen3:8b", "advanced_review", true],
     ["qwen3.5:9b", "advanced_transfer", true],
+    ["qwen3.5:9b", "advanced_counterfactual", true],
     ["other-local", "research_plan", false],
   ]) {
     const adapter = localResponseAdapter(
@@ -407,7 +409,17 @@ test("advanced local calls ground the schema, bound output and keep repeated dec
       async (_url, init) => {
         const body = JSON.parse(init.body);
         assert.equal(body.think, false);
-        assert.equal(body.options.num_predict, 4500);
+        assert.equal(
+          body.options.num_predict,
+          {
+            advanced_review: 2200,
+            advanced_question: 1200,
+            advanced_candidates: 1600,
+            advanced_transfer: 1800,
+            advanced_counterfactual: 512,
+            research_plan: 512,
+          }[name] ?? 4500,
+        );
         assert.equal(body.options.repeat_penalty, 1);
         assert.equal(body.options.presence_penalty, 0);
         assert.equal(body.options.frequency_penalty, 0);

@@ -62,7 +62,10 @@ function writeQuestion(answer, level = "explain") {
     ...(level === "foundation"
       ? { question: questions[answer] }
       : level === "apply"
-        ? { misconception: misconceptions[answer] }
+        ? {
+            scenario: "Compare plant energy pathways.",
+            prediction: misconceptions[answer],
+          }
         : { observation: observations[answer] }),
     distractors:
       answer === "chemical energy"
@@ -84,6 +87,14 @@ const assessment = (changes = {}) => ({
   ...changes,
 });
 const transferAssessment = (changes = {}) => ({
+  otherAnswerIndices: [],
+  optionAuditReason: "Neither alternative supplies another valid answer.",
+  ruleQuote: "Plants release dioxygen during water splitting.",
+  reasoningSteps: [
+    "Connect water splitting to the observed dioxygen release using the stated source relationship.",
+  ],
+  scenarioRemovedOperation: "uncertain",
+  scenarioRemovedAnswer: "",
   answerFitReason:
     "The selected answer preserves the subject and relationship asked about.",
   answerFitsQuestion: true,
@@ -137,7 +148,12 @@ function model({
   extract = candidates,
   author,
   review = approved,
-  transfer = () => transferAssessment(),
+  transfer = (input) => transferAssessment({ ruleQuote: input.evidence[0] }),
+  counterfactual = () => ({
+    answerable: false,
+    answerIndex: -1,
+    reason: "The case labels have no conditions in this stripped question.",
+  }),
   beforeRequest,
 } = {}) {
   const calls = {
@@ -145,6 +161,7 @@ function model({
     author: [],
     review: [],
     transfer: [],
+    counterfactual: [],
     all: [],
   };
   return {
@@ -181,6 +198,13 @@ function model({
       } else if (body.format.properties.checks) {
         calls.review.push(request);
         value = await review(input.items, calls.review.length, request);
+      } else if (body.format.properties.answerable) {
+        calls.counterfactual.push(request);
+        value = await counterfactual(
+          input,
+          calls.counterfactual.length,
+          request,
+        );
       } else if (body.format.properties.answerFitsQuestion) {
         calls.transfer.push(request);
         value = await transfer(input, calls.transfer.length, request);
@@ -189,6 +213,16 @@ function model({
         value = author
           ? await author(calls.author.length, request)
           : writeQuestion(input.candidate.answer, input.task.level);
+        // Fixture shorthand is resolved to the actual source-rule ID contract.
+        if (body.format.properties.alternativeRuleIds && value?.distractors) {
+          const { distractors, ...rest } = value;
+          value = {
+            ...rest,
+            alternativeRuleIds:
+              value.alternativeRuleIds ||
+              input.ruleAlternatives.slice(0, 2).map((rule) => rule.id),
+          };
+        }
       }
       return Response.json({
         done: true,
@@ -275,7 +309,7 @@ test("advanced generation fixes validated source answers and independently revie
     ]);
     assert.equal(request.body.format.additionalProperties, false);
     assert.ok(allAnswers.includes(request.input.candidate.answer));
-    assert.equal(request.body.format.properties.observation.maxLength, 120);
+    assert.equal(request.body.format.properties.observation.maxLength, 180);
   }
   for (const request of localModel.calls.review) {
     assert.ok(!JSON.stringify(request.input).includes('"correctIndex"'));
@@ -295,9 +329,61 @@ test("advanced generation fixes validated source answers and independently revie
   assert.deepEqual(
     result.draft.questions.map((question) => question.prompt),
     [
-      `Which source excerpt best explains why ${observations["water splitting"]}?`,
-      `Which source excerpt best explains why ${observations["chemical energy"]}?`,
+      `Why is it that ${observations["water splitting"]}?`,
+      `Why is it that ${observations["chemical energy"]}?`,
     ],
+  );
+});
+
+test("a concrete mechanism can cite a separate prerequisite rule while its answer remains fixed", async () => {
+  const support = {
+    ...source,
+    id: "4ac39b7d-b9dc-4f3c-96f4-5f614f20c0a1",
+    name: "Supporting rule",
+    fingerprint: "supporting-rule",
+    passages: [
+      {
+        id: "supporting-rule",
+        label: "Dependency",
+        text: "The light reactions supply energy carriers that the carbon-fixing reactions require.",
+      },
+    ],
+  };
+  const localModel = model({
+    extract: (_n, request) => ({
+      candidates: ["water splitting", "chemical energy"].map((answer) => ({
+        candidateId: request.input.answerCandidates.find(
+          (c) => c.evidenceId === "E1" && c.text === answer,
+        ).id,
+        learningObjective: "Link the mechanism to its prerequisite rule.",
+        supportingEvidenceId: "E2",
+      })),
+      gaps: [],
+    }),
+  });
+  const result = await generateAdvancedDraft(
+    [source, support],
+    "fixture-model",
+    new AbortController().signal,
+    localModel.fetcher,
+    () => {},
+    { task },
+  );
+  assert(result.draft.questions.every((q) => q.citations.length === 2));
+  assert(
+    result.draft.questions.every((q) =>
+      ["water splitting", "chemical energy"].includes(
+        q.options[q.correctIndex].text,
+      ),
+    ),
+  );
+  assert(
+    localModel.calls.review.every(
+      (r) => r.input.items[0].evidence.length === 2,
+    ),
+  );
+  assert(
+    result.draft.units.every((u) => u.detail === support.passages[0].text),
   );
 });
 
@@ -312,11 +398,12 @@ test("application uses an app-owned correction stem and quotes the learner misco
         });
       return result;
     },
-    transfer: () =>
+    transfer: (input) =>
       transferAssessment({
         cognitiveOperation: "application",
-        changedCondition:
-          "The learner has replaced the cited mechanism with a conflicting explanation.",
+        changedCondition: input.question.includes("Dioxygen")
+          ? "Dioxygen release is attributed to cloud movement"
+          : "Photosynthesis is claimed to convert light into sound energy",
         scenarioEssential: true,
       }),
   });
@@ -332,28 +419,117 @@ test("application uses an app-owned correction stem and quotes the learner misco
   assert.deepEqual(
     result.draft.questions.map((question) => question.prompt),
     [
-      `A learner claims: “${misconceptions["water splitting"]}”. Which source excerpt best corrects their reasoning?`,
-      `A learner claims: “${misconceptions["chemical energy"]}”. Which source excerpt best corrects their reasoning?`,
+      `Compare plant energy pathways. Claim: “${misconceptions["water splitting"]}”. Which source rule refutes this?`,
+      `Compare plant energy pathways. Claim: “${misconceptions["chemical energy"]}”. Which source rule refutes this?`,
     ],
   );
   for (const request of localModel.calls.author) {
     assert.deepEqual(Object.keys(request.body.format.properties).sort(), [
-      "distractors",
-      "misconception",
+      "alternativeRuleIds",
+      "prediction",
+      "scenario",
       "title",
     ]);
-    assert.equal(request.body.format.properties.misconception.maxLength, 130);
+    assert.equal(request.body.format.properties.prediction.maxLength, 80);
     assert.equal(request.body.format.properties.question, undefined);
   }
   assert.equal(localModel.calls.review.length, 2);
-  assert.equal(localModel.calls.transfer.length, 2);
+  assert.equal(localModel.calls.counterfactual.length, 2);
+  for (const request of localModel.calls.counterfactual) {
+    assert.deepEqual(Object.keys(request.input).sort(), [
+      "evidence",
+      "options",
+      "question",
+    ]);
+    assert.ok(request.input.question.startsWith("Claim: "));
+    assert.ok(
+      !request.input.question.includes("Compare plant energy pathways"),
+    );
+  }
+  assert(
+    result.draft.questions.every((q) =>
+      q.options.every((o) => q.citations.some((c) => c.quote.includes(o.text))),
+    ),
+  );
+});
+
+test("application fails closed when the stripped-case review can still answer", async () => {
+  const localModel = model({
+    review: (items) => {
+      const result = approved(items);
+      for (const item of items)
+        result.checks[item.id].assessment = assessment({
+          cognitiveOperation: "application",
+          scenarioEssential: true,
+        });
+      return result;
+    },
+    counterfactual: () => ({
+      answerable: true,
+      answerIndex: 0,
+      reason:
+        "The claim already states the categories needed to choose a rule.",
+    }),
+  });
+  await assert.rejects(
+    () => generate(localModel, { task: { ...task, level: "apply" } }),
+    /without its case/,
+  );
+  assert.ok(localModel.calls.counterfactual.length > 0);
+});
+
+test("application alternatives cannot invent a rule ID or select the same rule twice", async () => {
+  for (const ids of [
+    ["invented", "R1"],
+    ["R1", "R1"],
+  ]) {
+    const localModel = model({
+      author: (_attempt, request) => ({
+        ...writeQuestion(request.input.candidate.answer, "apply"),
+        alternativeRuleIds: ids,
+      }),
+    });
+    await assert.rejects(() =>
+      generate(localModel, { task: { ...task, level: "apply" } }),
+    );
+    assert.equal(localModel.calls.review.length, 0);
+  }
+});
+
+test("application cannot omit the scenario or hide required case details in the task goal", async () => {
+  const localModel = model({
+    author: (_attempt, request) => {
+      const result = writeQuestion(request.input.candidate.answer, "apply");
+      delete result.scenario;
+      return result;
+    },
+  });
+  await assert.rejects(() =>
+    generate(localModel, { task: { ...task, level: "apply" } }),
+  );
+  assert.equal(localModel.calls.review.length, 0);
+});
+
+test("application claims cannot embed the source mechanism and bypass case classification", async () => {
+  const localModel = model({
+    author: (_attempt, request) => ({
+      ...writeQuestion(request.input.candidate.answer, "apply"),
+      prediction:
+        "A persists longer because continuous reinforcement is stronger",
+    }),
+  });
+  await assert.rejects(
+    () => generate(localModel, { task: { ...task, level: "apply" } }),
+    /only a wrong predicted outcome/,
+  );
+  assert.equal(localModel.calls.review.length, 0);
 });
 
 test("application rejects a claim that gives away the key by repeating its words", async () => {
   const localModel = model({
     author: (_attempt, request) => ({
       ...writeQuestion(request.input.candidate.answer, "apply"),
-      misconception: `It cannot involve ${request.input.candidate.answer}`,
+      prediction: `It cannot involve ${request.input.candidate.answer}`,
     }),
   });
   await assert.rejects(
@@ -376,7 +552,7 @@ test("the causal stem hides an answer-bearing cause while preserving the observe
   const result = await generate(localModel);
   assert.equal(
     result.draft.questions[0].prompt,
-    "Which source excerpt best explains why Plants normally release dioxygen?",
+    "Why is it that Plants normally release dioxygen?",
   );
   assert.equal(result.draft.units[0].recallAnswer, "water splitting");
   assert.equal(result.draft.questions[0].citations[0].quote, quote);
@@ -395,20 +571,20 @@ test("explanation observations trim terminal sentence marks before the app adds 
   assert.deepEqual(
     result.draft.questions.map((question) => question.prompt),
     [
-      `Which source excerpt best explains why ${observations["water splitting"]}?`,
-      `Which source excerpt best explains why ${observations["chemical energy"]}?`,
+      `Why is it that ${observations["water splitting"]}?`,
+      `Why is it that ${observations["chemical energy"]}?`,
     ],
   );
 });
 
 test("advanced writer contracts reject question overrides and wrong or oversized scaffold fields", async () => {
   for (const level of ["explain", "apply"]) {
-    const field = level === "explain" ? "observation" : "misconception";
-    const otherField = level === "explain" ? "misconception" : "observation";
+    const field = level === "explain" ? "observation" : "prediction";
+    const otherField = level === "explain" ? "prediction" : "observation";
     for (const changes of [
       { question: "Can the model replace the application-owned question?" },
       { [field]: "" },
-      { [field]: "x".repeat(level === "explain" ? 121 : 131) },
+      { [field]: "x".repeat(level === "explain" ? 181 : 131) },
       { [otherField]: "An unrequested field" },
     ]) {
       const localModel = model({
@@ -638,7 +814,7 @@ test("application rejects a scenario-only recall wrapper even when the reviewer 
   const localModel = model({
     author: (_attempt, request) => ({
       ...writeQuestion(request.input.candidate.answer, "apply"),
-      misconception:
+      prediction:
         request.input.candidate.answer === "water splitting"
           ? "A researcher watches a plant undergo photosynthesis in a laboratory"
           : "A researcher studies a greenhouse plant while photosynthesis produces energy",
@@ -750,7 +926,7 @@ test("missing or non-boolean challenge assessments fail closed", async () => {
 });
 
 test("a repeated previous question is repaired without spending an independent review on it", async () => {
-  const previous = `Which source excerpt best explains why ${observations["water splitting"]}?`;
+  const previous = `Why is it that ${observations["water splitting"]}?`;
   const localModel = model({
     author: (_attempt, request) => ({
       ...writeQuestion(request.input.candidate.answer),
@@ -995,6 +1171,16 @@ test("candidate and per-item retry budgets stay within eleven generation calls i
   assert.equal(localModel.calls.all.length, 11);
 });
 
+test("one supported candidate can use its remaining repair attempt without exceeding the run budget", async () => {
+  const localModel = model({
+    extract: () => ({ candidates: [candidate("water splitting")], gaps: [] }),
+    transfer: () => transferAssessment({ cognitiveOperation: "recall" }),
+  });
+  await assert.rejects(() => generate(localModel));
+  assert.equal(localModel.calls.author.length, 3);
+  assert.equal(localModel.calls.all.length, 11);
+});
+
 test("abort and agent-budget failures propagate without additional attempts", async () => {
   const stopped = new AbortController();
   stopped.abort(new Error("Stop this run."));
@@ -1058,7 +1244,7 @@ test("abort and budget failures during focused transfer review propagate without
   assert.equal(stopped.calls.transfer.length, 1);
 });
 
-test("the dispatcher retains the foundation exact-phrase generator", async () => {
+test("unassigned manual generation retains the compact source generator", async () => {
   let authorCalls = 0,
     reviewCalls = 0;
   const fetcher = async (_url, init) => {
@@ -1079,8 +1265,7 @@ test("the dispatcher retains the foundation exact-phrase generator", async () =>
           {
             title: "Water splitting",
             question: "Which mechanism releases dioxygen?",
-            answerEvidenceId: "E1",
-            answerPhrase: "water splitting",
+            answer: "water splitting",
             distractors: ["rock formation", "cloud movement"],
             citations: [{ evidenceId: "E1" }],
           },
@@ -1099,14 +1284,14 @@ test("the dispatcher retains the foundation exact-phrase generator", async () =>
     new AbortController().signal,
     fetcher,
     () => {},
-    { task: { ...task, level: "foundation" } },
+    {},
   );
   assert.equal(result.draft.units[0].recallAnswer, "water splitting");
   assert.equal(authorCalls, 1);
   assert.equal(reviewCalls, 1);
 });
 
-test("foundation follow-ups use fixed candidates with novelty checks", async () => {
+test("initial foundation tasks use fixed candidates and blind per-question review", async () => {
   const localModel = model();
   const result = await generateAgentDraft(
     [source],
@@ -1118,7 +1303,7 @@ test("foundation follow-ups use fixed candidates with novelty checks", async () 
       task: {
         ...task,
         level: "foundation",
-        previousQuestions: ["What are chloroplasts?"],
+        previousQuestions: [],
       },
     },
   );
@@ -1133,4 +1318,38 @@ test("foundation follow-ups use fixed candidates with novelty checks", async () 
         "distractors,question,title",
     ),
   );
+});
+
+test("successful foundation follow-ups exclude prior keys while reinforcement may revisit them", async () => {
+  const previousItems = [
+    { question: "Previous water mechanism?", answer: "water splitting" },
+    { question: "Previous energy form?", answer: "chemical energy" },
+  ];
+  const newWork = model();
+  await assert.rejects(() =>
+    generate(newWork, {
+      task: { ...task, level: "foundation", previousItems },
+    }),
+  );
+  assert(
+    newWork.calls.extraction.every(
+      (call) =>
+        !call.input.answerCandidates.some((c) =>
+          ["water splitting", "chemical energy"].includes(c.text),
+        ),
+    ),
+  );
+  assert.equal(newWork.calls.author.length, 0);
+  const reinforcement = model();
+  const result = await generate(reinforcement, {
+    task: {
+      ...task,
+      level: "foundation",
+      previousItems,
+      learningSignals: [
+        { question: "Previous water mechanism?", outcome: "incorrect" },
+      ],
+    },
+  });
+  assert.equal(result.draft.questions.length, 2);
 });

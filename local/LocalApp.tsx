@@ -41,7 +41,10 @@ export default function LocalApp() {
       .catch(() => {});
     return () => controller.abort();
   }, []);
-  useLayoutEffect(() => { window.scrollTo(0, 0); }, [page]);
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+    document.getElementById(page === "study" ? "main" : "desktop-main")?.focus({ preventScroll: true });
+  }, [page]);
   const [duration, setDuration] = useState(25),
     [task, setTask] = useState("");
   const [confirmEnd, setConfirmEnd] = useState(false);
@@ -148,7 +151,8 @@ export default function LocalApp() {
       {agentsEnabled && <main id={page === "agents" ? "desktop-main" : undefined} hidden={page !== "agents"} tabIndex={-1}><AgentWorkspace active={page === "agents"} onStudy={() => setPage("study")} /></main>}
       {page !== "study" && page !== "agents" && (
         <main id="desktop-main" className="focus-main" tabIndex={-1}>
-          {page === "today" && (
+          {!state && !focus.error && <p role="status">Loading your saved focus sessions…</p>}
+          {page === "today" && state && (
             <>
               <section className="focus-intro">
                 <div>
@@ -524,7 +528,7 @@ export default function LocalApp() {
               </p>
             </>
           )}
-          {page === "journal" && (
+          {page === "journal" && state && !focus.error && (
             <>
               <section className="focus-intro">
                 <div>
@@ -625,8 +629,7 @@ export default function LocalApp() {
                 )}
               </section>
               <p className="no-pressure">
-                Focus backups contain your session history and design unlocks. Use
-                Back up in Study for your study materials.
+                Focus backups include task names, dates, session history and design unlocks. Review them before sharing. Use Back up in Study for your study materials.
               </p>
             </>
           )}
