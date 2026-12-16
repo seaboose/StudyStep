@@ -134,7 +134,7 @@ async function fixture(t, options = {}) {
       counts.read++;
       return source();
     },
-    generate: async (sources, model, signal, fetch, onStage, settings) => {
+    generate: async (sources, model, signal, _fetch, onStage, settings) => {
       counts.generate++;
       assert.equal(model, "fixture-model");
       assert.equal(settings.task.topic, brief.topic);
@@ -807,10 +807,10 @@ test("cancellation aborts active generation and retry is explicit", async (t) =>
   let runs = 0;
   const f = await fixture(t, {
     agentDependencies: {
-      generate: async (sources, model, signal) => {
+      generate: async (sources, _model, signal) => {
         if (++runs === 1) {
           started();
-          return await new Promise((resolve, reject) => {
+          return await new Promise((_, reject) => {
             signal.addEventListener(
               "abort",
               () => {

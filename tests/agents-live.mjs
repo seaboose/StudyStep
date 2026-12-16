@@ -84,7 +84,7 @@ try {
       s.originUrl?.startsWith("https://en.wikipedia.org/"),
     ),
   );
-  const accepted = await request("/api/agents", {
+  await request("/api/agents", {
     action: "accept",
     id,
     proposalHash: task.proposalHash,

@@ -1,24 +1,13 @@
 # StudyStep
 
-I built StudyStep to learn how to check a practice answer against what I read. I can open the source passage for a question and decide whether its wording supports the answer. The Windows app saves progress locally.
+StudyStep is a Windows study app that turns reading material into practice questions and flashcards. It saves progress locally and links questions to the passages they came from.
 
-**This branch is a 0.4.0 candidate.** [Download Windows 0.3.2](https://github.com/seaboose/StudyStep/releases/tag/v0.3.2) · [Changes under review](docs/release-0.4.0.md)
+I built StudyStep because I kept recognizing familiar wording without knowing whether I could explain the idea on my own. I wanted a way to practice recall and go back to the source whenever an answer seemed wrong.
 
-## What if a draft looks convincing but quotes the wrong text?
+You can study offline or use a local AI model through Ollama to draft material. You decide what to keep. Optional Wikipedia features require an internet connection.
 
-The [review test](tests/refinement.test.mjs) starts with a supported answer and substitutes a quotation missing from the source. The review must fail. I also check whether a draft still belongs to the study set on screen. [Follow the saved revision through the code](docs/development.md#how-do-i-trace-a-draft).
+## Getting started
 
-Extract the whole ZIP, then open **StudyStep.exe**. The app is unsigned. Manual study works offline. Wikipedia features need internet. Optional AI drafting uses a separately installed local Ollama model.
+Download the [Windows release](https://github.com/seaboose/StudyStep/releases), extract the ZIP and open `StudyStep.exe`. Import a PDF, Word document (.docx), Markdown or text file to start a study set. The Windows app is unsigned.
 
-## Learn with StudyStep
-
-- Import PDF, DOCX, Markdown or text, or start with a topic overview.
-- Review source-linked questions and flashcards. After practice, choose a suggested activity, inspect the evidence behind the recommendation, or correct your topic assessment.
-- Follow Wikipedia introductions at a daily, weekly or 30-day interval. Review changed wording while the app is open or when it next starts.
-- Discover related readings with a reason and a prerequisite. Accept them into your reading list or dismiss them for that study set.
-- Time a focus session, pause and resume it, and export the journal.
-- Inspect and approve optional local AI drafts before adding them. Generated content still needs learner judgment.
-
-![StudyStep flashcard practice](docs/study-cards.png)
-
-[Build and test](docs/development.md) · [Security](SECURITY.md) · [Dependency notices](THIRD_PARTY_NOTICES.txt)
+[Changes in 0.4.0](docs/release-0.4.0.md) · [Source guide](docs/code-guide.md) · [Build and test](docs/development.md) · [Security](SECURITY.md) · [License](LICENSE)

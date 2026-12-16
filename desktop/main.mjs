@@ -134,7 +134,7 @@ if (!globalThis[Symbol.for("studystep.instance-lock")] && !app.requestSingleInst
         (_webContents, _permission, callback) => callback(false),
       );
       window.webContents.session.setPermissionCheckHandler(() => false);
-      window.webContents.on("will-prevent-unload", async (event) => {
+      window.webContents.on("will-prevent-unload", async () => {
         quitting = false;
         // Respect the study editor's unsaved-work protection by keeping the window open.
         await dialog.showMessageBox(window, {

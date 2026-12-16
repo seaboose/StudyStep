@@ -9,11 +9,7 @@ import {
   stat,
 } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import {
-  emptyWorkspace,
-  totalText,
-  validateSources,
-} from "../.runtime/local-server/study.mjs";
+import { emptyWorkspace, validateSources } from "../.runtime/local-server/study.mjs";
 import { validateLocalWorkspace } from "../.runtime/local-server/local-study.mjs";
 import { generateLocalDraft } from "./local-generation.mjs";
 import { listModels } from "./local-model.mjs";

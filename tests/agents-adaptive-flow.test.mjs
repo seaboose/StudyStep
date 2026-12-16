@@ -134,7 +134,7 @@ async function fixture(t) {
       sourceDepths.push(options.depth);
       return structuredClone(source);
     },
-    generate: async (sources, model, signal, transport, onStage, options) => {
+    generate: async (sources, model, signal, _transport, onStage, options) => {
       signal.throwIfAborted();
       assert.equal(model, "adaptive-fixture");
       const batch = batches[generated.length];
@@ -146,7 +146,7 @@ async function fixture(t) {
           title: "Measures of center and spread",
           gaps: [],
           topics: batch.map((index) => {
-            const [title, quote, question, answer, distractors] = facts[index];
+            const [title, , question, answer, distractors] = facts[index];
             return {
               title,
               question,

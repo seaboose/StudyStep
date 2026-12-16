@@ -14,7 +14,11 @@ The [Windows packager](../desktop/package-windows.mjs) copies the runtime module
 
 ## Consumer release checks
 
-Run `pnpm typecheck` and `pnpm test:consumer` after building. On Windows run `pnpm desktop:package`. The packaging command creates a versioned directory and updates the local launcher. The CI workflow exercises the packaged executable on Windows and the desktop source on Linux. The independent live Wikipedia checks are `node tests/desktop-related-topics.mjs` and `node tests/desktop-topic-follows.mjs`.
+After building, run `pnpm typecheck`, `pnpm test:consumer` and `node examples/rejected-quote.mjs`.
+
+On Windows, `pnpm desktop:package` creates a versioned directory and updates the local launcher. The [CI workflow](../.github/workflows/checks.yml) tests the package on Windows and the source app on Linux. The Windows import test checks duplicate files and form reset.
+
+For offline topic discovery, set `STUDYSTEP_SEARCH_FIXTURE=1` and run `node tests/desktop-related-topics.mjs`. For live Wikipedia checks, clear the variable and run that command and `node tests/desktop-topic-follows.mjs` on a connected machine.
 
 ## Developer-only checks
 

@@ -27,14 +27,12 @@ import {
 import {
   emptyWorkspace,
   totalText,
-  splitPassages,
-  validateSources,
   independentCorrect,
   type Source,
   type Citation,
-  type Attempt,
 } from "../lib/study";
-import { extractFile } from "../lib/extract";
+import { useDocumentImport } from "../local/useDocumentImport";
+import { usePractice } from "../local/usePractice";
 import RelatedTopics from "../local/RelatedTopics";
 import FollowedSources from "../local/FollowedSources";
 import TopicSearch from "../local/TopicSearch";
@@ -45,6 +43,8 @@ import SectionPicker from "../local/SectionPicker";
 import { removeSource } from "../lib/selection";
 import { useStudyWorkspace } from "../local/useStudyWorkspace";
 import SectionNavigation from "../local/SectionNavigation";
+import { CitationLinks } from "./CitationLinks";
+import { guideMarkdown, resolveCitation } from "../lib/guide-export";
 import { downloadText } from "../lib/download";
 import LocalTools from "../local/tools";
 
@@ -115,108 +115,14 @@ export default function StudyApp() {
     text: string;
     run: () => void;
   } | null>(null);
-  const [hinted, setHinted] = useState(false),
-    [selected, setSelected] = useState<number | null>(null),
-    [showRecall, setShowRecall] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const guide = data.guide,
-    unit = guide?.units[data.currentUnit] || guide?.units[0],
-    question = guide?.questions[data.currentQuestion] || guide?.questions[0];
-  const attempt = question
-    ? [...data.attempts].reverse().find((a) => a.questionId === question.id)
-    : undefined;
-  useEffect(() => {
-    setHinted(false);
-    setSelected(null);
-    setShowRecall(false);
-  }, [
-    data.currentQuestion,
-    data.currentUnit,
-    data.generatedAt,
-    data.attempts.length === 0,
-  ]);
-  async function importFiles(files: FileList | File[]) {
-    if (locked) return;
-    setError("");
-    setNotice("");
-    setBusy("Reading your material…");
-    const accepted: Source[] = [],
-      errors: string[] = [];
-    try {
-      for (const file of Array.from(files)) {
-        if (currentSources().length + accepted.length >= 10) {
-          errors.push("You can add up to 10 sources.");
-          break;
-        }
-        try {
-          const s = await extractFile(file, setBusy);
-          if (
-            [...currentSources(), ...accepted].some(
-              (x) => x.fingerprint === s.fingerprint,
-            )
-          ) {
-            errors.push(`${file.name} is already in your materials.`);
-            continue;
-          }
-          validateSources(
-            [...currentSources(), ...accepted, s].map((x) => ({
-              ...x,
-              role: "material",
-            })),
-          );
-          accepted.push(s);
-        } catch (e) {
-          errors.push(`${file.name}: ${(e as Error).message}`);
-        }
-      }
-      if (accepted.length) {
-        update((d) => ({
-          ...d,
-          sources: [...d.sources, ...accepted],
-        }));
-        setNotice(
-          `${accepted.length} source${accepted.length === 1 ? "" : "s"} added. Check the extracted text before generating.`,
-        );
-      }
-      if (errors.length) setError(errors.join(" "));
-    } finally {
-      setBusy("");
-      if (fileRef.current) fileRef.current.value = "";
-    }
-  }
-  function addText(text: string, name: string) {
-    try {
-      const id = crypto.randomUUID();
-      if (text.trim().length < 50)
-        throw new Error("Add at least 50 characters of notes.");
-      const s: Source = {
-        id,
-        name: name.trim() || "Pasted notes",
-        type: "notes",
-        role: "material",
-        passages: splitPassages(text, id, "Notes"),
-        pageCount: 0,
-        warnings: [],
-        addedAt: new Date().toISOString(),
-        fingerprint: id,
-      };
-      validateSources(
-        [...data.sources, s].map((x) => ({ ...x, role: "material" })),
-      );
-      if (s.passages.length > 300) throw new Error("Use a shorter excerpt.");
-      update((d) => ({
-        ...d,
-        sources: [...d.sources, s],
-      }));
-      setNotes(false);
-      setNoteText("");
-      setNoteName("");
-      setError("");
-      setNotice("Notes added. Open the source to check the text.");
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
+  const [showRecall, setShowRecall] = useState(false);
+  const guide = data.guide, unit = guide?.units[data.currentUnit] || guide?.units[0];
+  const { question, attempt, hinted, selected, setSelected, showHint, answer } = usePractice(data, update);
+  const { fileRef, importFiles, addText } = useDocumentImport({
+    data, locked, currentSources, update, setBusy, setError, setNotice,
+    onNotesAdded: () => { setNotes(false); setNoteText(""); setNoteName(""); },
+  });
+  useEffect(() => { setShowRecall(false); }, [data.currentQuestion, data.currentUnit, data.generatedAt, data.attempts.length === 0]);
   function chooseTopic(source: Source) {
     const run = async () => {
       try {
@@ -242,97 +148,17 @@ export default function StudyApp() {
     else void run();
   }
   function openCitation(c: Citation) {
-    const source = data.sources.find((s) =>
-      s.passages.some((p) => p.id === c.passageId),
-    );
-    if (source)
-      setSourceView({ source, passageId: c.passageId, quote: c.quote });
-  }
-  function citations(items: Citation[]) {
-    return (
-      <div className="citations">
-        {items.map((c, i) => {
-          const s = data.sources.find((s) =>
-              s.passages.some((p) => p.id === c.passageId),
-            ),
-            p = s?.passages.find((p) => p.id === c.passageId);
-          return (
-            <button
-              key={`${c.passageId}-${i}`}
-              onClick={() => openCitation(c)}
-              title={s?.name}
-            >
-              <FileText size={13} />
-              {p?.label || "View source"}
-              <ExternalLink size={11} />
-            </button>
-          );
-        })}
-      </div>
-    );
-  }
-  function answer(reveal = false) {
-    if (!question || attempt || (!reveal && selected === null)) return;
-    const a: Attempt = {
-      questionId: question.id,
-      selected: reveal ? null : selected,
-      hinted: hinted || data.hintUsed.includes(question.id),
-      revealed: reveal,
-      at: new Date().toISOString(),
-    };
-    update((d) => ({ ...d, attempts: [...d.attempts, a] }));
+    const ref = resolveCitation(data.sources, c);
+    if (ref) setSourceView({ source: ref.source, passageId: c.passageId, quote: c.quote });
   }
   function download() {
     if (!guide) return;
-    const lines = [
-      `# ${guide.title}`,
-      "",
-      `Generated ${new Date(data.generatedAt).toLocaleDateString()}. Study material; check against your sources.`,
-      "",
-    ];
-    const refs = (items: Citation[]) => {
-      for (const c of items) {
-        const s = data.sources.find((s) =>
-            s.passages.some((p) => p.id === c.passageId),
-          ),
-          p = s?.passages.find((p) => p.id === c.passageId);
-        lines.push(`Source: ${s?.name} — ${p?.label}`, `> ${c.quote}`, "");
-      }
-    };
-    for (const u of guide.units) {
-      lines.push(
-        `## ${u.title}`,
-        u.objective,
-        "",
-        u.explanation,
-        "",
-        u.detail,
-        "",
-        ...u.keyPoints.map((p) => `- ${p}`),
-        "",
-        u.example,
-        u.misconception,
-        "",
-        `Recall: ${u.recallPrompt}`,
-        `Reference answer: ${u.recallAnswer}`,
-        "",
-      );
-      refs(u.citations);
+    try {
+      const text = guideMarkdown(guide, data.sources, data.generatedAt);
+      downloadText(text, "studystep-guide.md", "text/markdown;charset=utf-8");
+    } catch (error) {
+      setError((error as Error).message);
     }
-    lines.push("## Practice", "");
-    for (const q of guide.questions) {
-      lines.push(
-        q.prompt,
-        ...q.options.map((o, i) => `${String.fromCharCode(65 + i)}. ${o.text}`),
-        `Answer: ${String.fromCharCode(65 + q.correctIndex)}`,
-        ...q.options.map((o) => o.explanation),
-        "",
-      );
-      refs(q.citations);
-    }
-    if (guide.gaps.length)
-      lines.push("## Material gaps", ...guide.gaps.map((g) => `- ${g}`));
-    downloadText(lines.join("\n"), "studystep-guide.md", "text/markdown;charset=utf-8");
   }
   useEffect(() => {
     document.getElementById("main")?.focus({ preventScroll: true });
@@ -876,7 +702,7 @@ export default function StudyApp() {
                             <div className="source-label">
                               FROM YOUR MATERIAL
                             </div>
-                            {citations(unit.citations)}
+                            <CitationLinks items={unit.citations} sources={data.sources} open={openCitation} />
                           </>
                         )}
                         {unit.recallPrompt && (
@@ -1026,15 +852,7 @@ export default function StudyApp() {
                           <button
                             className="text-button"
                             disabled={locked || !question.hint}
-                            onClick={() => {
-                              setHinted(true);
-                              update((d) => ({
-                                ...d,
-                                hintUsed: d.hintUsed.includes(question.id)
-                                  ? d.hintUsed
-                                  : [...d.hintUsed, question.id],
-                              }));
-                            }}
+                            onClick={showHint}
                           >
                             <Lightbulb size={16} />
                             Show hint
@@ -1093,7 +911,7 @@ export default function StudyApp() {
                             <span className="source-label">
                               CHECK THE SOURCE
                             </span>
-                            {citations(question.citations)}
+                            <CitationLinks items={question.citations} sources={data.sources} open={openCitation} />
                           </>
                         )}
                       </div>

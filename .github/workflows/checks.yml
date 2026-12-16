@@ -26,6 +26,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm test:consumer
+      - run: node examples/rejected-quote.mjs
       - if: runner.os == 'Linux'
         run: xvfb-run -a node tests/desktop-smoke.mjs && xvfb-run -a node tests/desktop-practice-next.mjs
         env:
@@ -39,6 +40,8 @@ jobs:
           node tests/desktop-smoke.mjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node tests/desktop-practice-next.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/desktop-import-practice.mjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $env:STUDYSTEP_SEARCH_FIXTURE = "1"
           node tests/desktop-related-topics.mjs

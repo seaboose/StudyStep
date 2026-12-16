@@ -1,13 +1,19 @@
-# StudyStep 0.4.0 candidate
+# StudyStep 0.4.0 · Release candidate
 
-These notes describe work under review. The [published Windows build](https://github.com/seaboose/StudyStep/releases/tag/v0.3.2) is 0.3.2.
+[0.3.2](https://github.com/seaboose/StudyStep/releases/tag/v0.3.2) remains the published Windows build.
 
-This Windows consumer version adds the Card Index interface and icon, practice recommendations with editable topic assessments, source follow-up and related reading lists. The app checks followed introductions while open and catches up at startup. It preserves manual import, spaced review, focus history and exports.
+## What changed?
 
-StudyStep is the single packaged application. Contributors can use the source development command for experimental local learning agents. The developer workflow uses its own study profile.
+- **Practice.** Card Index groups study material. After a session, inspect the recommendation and correct the topic assessment if needed.
+- **Reading.** Follow changes to Wikipedia introductions and accept or dismiss related topics. The app checks for missed updates at startup.
+- **Citations.** The study screen and Markdown export use the same [passage lookup](../lib/guide-export.ts). If the source is missing, the export stops and explains why.
 
-## Release checks
+## What did I check?
 
-Consumer checks cover import, flashcards, quiz outcomes and hints, changing difficulty, correcting topic assessments, persistence, timer and journal export, and source-follow behavior. Windows runs the packaged app. Linux runs the desktop source under a virtual display. A Windows portable ZIP is the supported download. Live Wikipedia discovery and follow checks can be run against that ZIP on a connected Windows machine.
+I used Codex to exercise the packaged app with temporary profiles. Duplicate imports, hint use and restart persistence passed. Topic discovery used saved responses. The [quote example](source-review.md) demonstrates why an exact match still needs review.
 
-Developer reliability runs separately. It includes bounded model fixtures, cancellation and approval checks, 100 practice-history and topic-edit trajectories, and an isolated seeded defect with before/after repair evidence. These checks cover software behavior. I have no evidence here about learning outcomes.
+## What remains open?
+
+The first packaging attempt could not download Electron. A later standard build succeeded with Electron 44.12.1. All 701 files matched after ZIP extraction. The four Windows desktop checks passed on the extracted copy.
+
+Hosted CI and a study session with original coursework remain open. I want to know whether the suggested activity helps a learner answer a new question without hints.

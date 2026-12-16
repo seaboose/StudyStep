@@ -371,7 +371,7 @@ test("local adapter blocks cloud names, redirects, and incomplete outputs", asyn
   const adapter = localResponseAdapter(
     "qwen3:4b",
     new AbortController().signal,
-    async (url, init) => {
+    async (_url, init) => {
       assert.equal(init.redirect, "error");
       return Response.json({
         done: true,
