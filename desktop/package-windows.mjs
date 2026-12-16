@@ -1,12 +1,16 @@
-import { cp, mkdir, readFile, writeFile, realpath } from "node:fs/promises";
+import { cp, mkdir, writeFile, realpath, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { packager } from "@electron/packager";
-import { buildLocal } from "../scripts/build-local.mjs";
+import { buildLocal, consumerModules } from "../scripts/build-local.mjs";
+// Packaging always regenerates production assets, even after a Dev session.
+delete process.env.STUDYSTEP_CHANNEL;
 await buildLocal();
 const root = fileURLToPath(new URL("../", import.meta.url));
-const metadata = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
+const version = JSON.parse(
+  await readFile(path.join(root, "package.json"), "utf8"),
+).version;
 const require = createRequire(path.join(root, "package.json"));
 // New staging and release folders keep earlier usable builds intact.
 const buildId = new Date().toISOString().replace(/[:.]/g, "-");
@@ -24,9 +28,10 @@ for (const name of [
   "scripts/focus-store.mjs",
   "scripts/review-store.mjs",
   "scripts/topic-search.mjs",
+  "scripts/topic-follows.mjs",
   "desktop/main.mjs",
   "desktop/icon.ico",
-  ".runtime/local-server",
+  ...consumerModules.map((name) => `.runtime/local-server/${name}.mjs`),
 ]) {
   const target = path.join(staging, name);
   await mkdir(path.dirname(target), { recursive: true });
@@ -41,8 +46,9 @@ await writeFile(
     {
       name: "studystep",
       productName: "StudyStep",
-      version: metadata.version,
-      description: "A personal learning workspace for your interests, study, and progress.",
+      version,
+      description:
+        "A personal learning workspace for your interests, study, and progress.",
       main: "desktop/main.mjs",
       type: "module",
       author: "Sebastian Marquez",
@@ -77,7 +83,7 @@ const executable = path.join(output[0], "StudyStep.exe");
 // Keep this machine's existing study data and model separate from the portable bundle.
 await writeFile(
   path.join(root, "Start StudyStep Desktop.cmd"),
-  `@echo off\r\ncd /d "%~dp0"\r\nstart "" "%~dp0${path.relative(root, executable)}"\r\n`,
+  `@echo off\r\nsetlocal\r\nset "ELECTRON_RUN_AS_NODE="\r\ncd /d "%~dp0" || exit /b 1\r\nstart "" "%~dp0${path.relative(root, executable)}" %* "--ollama-root=%~dp0.runtime\\ollama"\r\n`,
 );
 await writeFile(
   path.join(root, "desktop", "latest-build.json"),

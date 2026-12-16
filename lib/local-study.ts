@@ -158,6 +158,9 @@ export function editGuide(data: Workspace, value: unknown): Workspace {
     generatedAt: new Date().toISOString(),
     attempts: data.attempts.filter((a) => unchangedQuestions.has(a.questionId)),
     hintUsed: data.hintUsed.filter((id) => unchangedQuestions.has(id)),
+    ...(data.topicAssessments && { topicAssessments: Object.fromEntries(
+      Object.entries(data.topicAssessments).filter(([id]) => unchangedUnits.has(id)),
+    ) }),
     studied: data.studied.filter((id) => unchangedUnits.has(id)),
     currentUnit: Math.min(data.currentUnit, guide.units.length - 1),
     currentQuestion: Math.min(
@@ -337,4 +340,14 @@ export function newUnit(): Guide["units"][number] {
 }
 export function newGuide(): Guide {
   return { title: "My study set", units: [newUnit()], questions: [], gaps: [] };
+}
+
+// A draft is a proposal against one saved workspace, never a replacement for it.
+export function currentDraft(
+  job: { revision: number; draft?: Guide; reviewProblems?: string[] },
+  revision: number,
+  hasUnsavedChanges: boolean,
+) {
+  if (hasUnsavedChanges || !job.draft || job.revision !== revision) return null;
+  return { guide: job.draft, problems: job.reviewProblems ?? [] };
 }

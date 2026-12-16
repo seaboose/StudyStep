@@ -366,3 +366,59 @@ test("review and topic routes reject cross-origin requests and preserve study da
     await app.close();
   }
 });
+
+test("advanced research retrieves bounded article material beyond the lead with accurate provenance", async () => {
+  let request;
+  const extract =
+    "The topic introduction defines the basic terms.\n\nMechanism\nA changed input produces a different outcome because an intermediate pathway is blocked. ".repeat(
+      100,
+    );
+  const source = await topicSource(
+    77,
+    async (url) => {
+      request = new URL(url);
+      return Response.json({
+        query: { pages: [{ title: "Mechanisms", extract }] },
+      });
+    },
+    { depth: "article" },
+  );
+  assert.equal(request.searchParams.has("exintro"), false);
+  assert.equal(request.searchParams.has("exchars"), false);
+  assert.equal(
+    source.passages
+      .map((p) => p.text)
+      .join(" ")
+      .replace(/\s+/g, " "),
+    extract.trim().replace(/\s+/g, " "),
+  );
+  assert.match(source.attribution, /bounded article/);
+  assert.match(source.warnings[0], /later sections/);
+  const long = await topicSource(
+    77,
+    async () =>
+      Response.json({
+        query: {
+          pages: [{ title: "Long article", extract: extract.repeat(4) }],
+        },
+      }),
+    { depth: "article" },
+  );
+  const saved = long.passages.map((p) => p.text).join(" ");
+  assert(saved.length > 1200 && saved.length <= 24000);
+  assert.match(saved, /[.!?]$/);
+  await assert.rejects(
+    () =>
+      topicSource(
+        77,
+        async () =>
+          Response.json({
+            query: {
+              pages: [{ title: "Oversize", extract: "a".repeat(25001) }],
+            },
+          }),
+        { depth: "article" },
+      ),
+    /too long/,
+  );
+});

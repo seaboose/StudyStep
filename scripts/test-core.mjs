@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import ts from "typescript";
 await mkdir(".runtime/tests", { recursive: true });
-for (const name of ["study", "generate", "sample"]) {
+for (const name of ["study", "generate", "guide-export"]) {
   const source = await readFile(`lib/${name}.ts`, "utf8");
   const js = ts
     .transpileModule(source, {

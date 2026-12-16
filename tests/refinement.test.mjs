@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { currentDraft } from "../.runtime/local-server/local-study.mjs";
+import { removeSource } from "../.runtime/local-server/selection.mjs";
 import { emptyWorkspace } from "../.runtime/local-server/study.mjs";
 import {
   retainReviewed,
@@ -240,6 +242,14 @@ test("review cannot pass with an unchecked option, multiple possible answers, un
       p.includes("reference answer"),
     ),
   );
+  const indirect = structuredClone(checks);
+  indirect[1].optionChecks["1"].reason =
+    "This rule also applies, but less directly than the key.";
+  assert.ok(
+    validateReview({ checks: indirect }, items).some((p) =>
+      p.includes("less direct"),
+    ),
+  );
 });
 test("the app supplies a neutral cue instead of a model hint that gives away the answer", () => {
   const g = assembleDraft(
@@ -271,4 +281,182 @@ test("a source prefix ending inside a word cannot pass as an exact answer", () =
   g.questions[0].options[g.questions[0].correctIndex].text = "Guard cel";
   assert.ok(qualityProblems(g).some((p) => p.includes("exact phrase")));
   assert.ok(qualityProblems(g).some((p) => p.includes("inside a source word")));
+});
+
+test("exact source phrases cannot end in dangling possessives or prepositions", () => {
+  const endings = [
+    "their",
+    "its",
+    "our",
+    "your",
+    "his",
+    "her",
+    "my",
+    "of",
+    "with",
+    "from",
+    "to",
+    "for",
+    "by",
+    "in",
+    "into",
+    "through",
+    "between",
+    "within",
+  ];
+  for (const ending of endings) {
+    const g = guide();
+    const answer = `the energy necessary to fuel ${ending}`;
+    const citation = { passageId: "p1", quote: `${answer} activities.` };
+    g.units[0].recallAnswer = answer;
+    g.units[0].citations = [citation];
+    g.questions[0].citations = [citation];
+    g.questions[0].options[g.questions[0].correctIndex].text = answer;
+    const problems = qualityProblems(g);
+    assert.ok(!problems.some((p) => p.includes("exact phrase")), ending);
+    assert.ok(
+      problems.some(
+        (p) => p.startsWith("Recall answer:") && p.includes("appears cut off"),
+      ),
+      ending,
+    );
+    assert.ok(
+      problems.some(
+        (p) => p.startsWith("Option ") && p.includes("appears cut off"),
+      ),
+      ending,
+    );
+  }
+  const g = guide();
+  const wrong = (g.questions[0].correctIndex + 1) % 3;
+  g.questions[0].options[wrong].text = "The source of.”  ";
+  assert.ok(
+    qualityProblems(g).some(
+      (p) =>
+        p.startsWith(`Option ${wrong + 1}:`) && p.includes("appears cut off"),
+    ),
+  );
+});
+
+test("a copied predicate cannot stop before a required likelihood complement", () => {
+  const g = guide();
+  const answer = "Punishment decreases the likelihood";
+  const citation = {
+    passageId: "p1",
+    quote: answer + " that a response will recur.",
+  };
+  g.units[0].recallAnswer = answer;
+  g.units[0].citations = [citation];
+  g.questions[0].citations = [citation];
+  g.questions[0].options[g.questions[0].correctIndex].text = answer;
+  assert.match(qualityProblems(g).join(" "), /required complement/);
+});
+
+test("long complete source answers keep their feedback within the existing display limit", () => {
+  const answer =
+    "A missing reward during intermittent training is a less reliable signal that rewards have stopped because unrewarded responses already occur";
+  const citation = { passageId: "p1", quote: answer + "." };
+  const g = assembleDraft(
+    {
+      title: "Reinforcement",
+      topics: [
+        {
+          title: "Reward omission",
+          question:
+            "Which relationship explains the different effects of reward omission?",
+          answer,
+          distractors: [
+            "A missing reward during intermittent training reliably signals that every reward has stopped",
+            "A missing reward during continuous training never provides a signal that rewards have stopped",
+          ],
+          citations: [{ evidenceId: "E1" }],
+        },
+      ],
+      gaps: [],
+    },
+    new Map([["E1", citation]]),
+  );
+  assert.deepEqual(qualityProblems(g), []);
+  assert(g.questions[0].options.every((o) => o.explanation.length <= 180));
+});
+
+test("a distractor cut off inside its final word cannot pass source quality checks", () => {
+  const g = guide();
+  const wrong =
+    (g.questions[0].correctIndex + 1) % g.questions[0].options.length;
+  g.questions[0].options[wrong].text = "Both responses persist when the c";
+  assert.match(qualityProblems(g).join(" "), /inside its final word/);
+});
+
+test("unexpected writing-system fragments are rejected without banning bilingual source material", () => {
+  const g = guide();
+  const q = g.questions[0];
+  q.options[(q.correctIndex + 1) % q.options.length].text =
+    "When the 奖励 stops";
+  assert(qualityProblems(g).some((p) => p.includes("writing system")));
+  q.citations[0].quote += " The bilingual glossary also includes 奖励.";
+  assert(!qualityProblems(g).some((p) => p.includes("writing system")));
+});
+
+test("complete answer phrases and preposition-ending questions are not treated as dangling answers", () => {
+  const answers = [
+    "the energy necessary to fuel their activities",
+    "movement through their cells",
+    "nutrients from soil",
+    "their growth",
+    "benefits",
+    "sunlight for photosynthesis",
+  ];
+  for (const answer of answers) {
+    const g = assembleDraft(
+      {
+        title: "Energy for",
+        topics: [
+          {
+            title: "The energy necessary for",
+            question: "What is this energy necessary for?",
+            answer,
+            distractors: ["Pebbles", "Clouds"],
+            citations: [{ evidenceId: "E1" }],
+          },
+        ],
+        gaps: [],
+      },
+      new Map([
+        ["E1", { passageId: "p1", quote: `The source describes ${answer}.` }],
+      ]),
+    );
+    assert.deepEqual(qualityProblems(g), [], answer);
+  }
+});
+
+test("removing a reading unlinks only its citations and preserves practice", () => {
+  const other = { ...source, id: "other", passages: [{ ...source.passages[0], id: "p3" }] };
+  const data = {
+    ...emptyWorkspace(), sources: [source, other], guide: guide(),
+    selectedPassageIds: ["p1", "p3"], attempts: [{ questionId: "prior" }],
+  };
+  const keep = { passageId: "p3", quote };
+  for (const item of [...data.guide.units, ...data.guide.questions]) {
+    item.citations = [{ passageId: "p1", quote }, keep];
+  }
+  const before = structuredClone(data);
+  const next = removeSource(data, source.id);
+  assert.deepEqual(data, before);
+  assert.deepEqual(next.sources, [other]);
+  assert.deepEqual(next.selectedPassageIds, ["p3"]);
+  assert.deepEqual(next.attempts, data.attempts);
+  assert.deepEqual(next.guide.units[0].citations, [keep]);
+  assert.deepEqual(next.guide.questions[0].citations, [keep]);
+  assert.equal(removeSource(next, source.id), next);
+});
+
+test("a late draft belongs only to the unchanged revision that requested it", () => {
+  const job = { revision: 5, draft: guide(), reviewProblems: ["Check the source"] };
+  assert.equal(currentDraft(job, 6, false), null);
+  assert.equal(currentDraft(job, 5, true), null);
+  assert.equal(currentDraft({ revision: 5 }, 5, false), null);
+  assert.deepEqual(currentDraft(job, 5, false), {
+    guide: job.draft, problems: job.reviewProblems,
+  });
 });

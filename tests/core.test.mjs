@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { guideMarkdown, resolveCitation } from "../.runtime/tests/guide-export.mjs";
 import {
   splitPassages,
   normalize,
@@ -76,6 +77,25 @@ const guide = {
   ],
   gaps: [],
 };
+test("the study view and Markdown resolve the same source for each citation", () => {
+  const sources = [source];
+  assert.equal(resolveCitation(sources, citation).passage, source.passages[0]);
+  const text = guideMarkdown(guide, sources, "2026-12-15");
+  const reference = "Source: Networking notes — Text 1\n> " + citation.quote;
+  assert.equal(text.split(reference).length - 1, 2);
+  assert.equal(resolveCitation([], citation), undefined);
+  assert.throws(() => guideMarkdown(guide, [], "2026-12-15"), /missing/);
+});
+
+test("finding the quote does not establish that it answers the question", () => {
+  const draft = structuredClone(guide);
+  draft.questions[0].citations = [{ passageId: "p1", quote: "DNS encrypts every connection." }];
+  assert.throws(() => validateGuide(draft, [source]), /citation/);
+  draft.questions[0].citations[0].quote = "Encryption protects the contents of a connection.";
+  assert.doesNotThrow(() => validateGuide(draft, [source]));
+  // A learner must still flag this authentic but irrelevant sentence.
+});
+
 function mockProvider(values) {
   let i = 0;
   return async (url, init) => {

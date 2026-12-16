@@ -1,48 +1,25 @@
 # Development
 
-Use Node.js 24 and pnpm 11.25.0. Run commands from the repository root:
+Use Node 24 and pnpm 11.25.0. Run `pnpm install --frozen-lockfile` and `pnpm --dir desktop install --frozen-lockfile` from the repository root. Build with `pnpm build`. Open the consumer app from source with `pnpm desktop`, or use `pnpm dev` for source inspection and local agent experiments with a separate profile.
 
-```sh
-pnpm install --frozen-lockfile
-pnpm --dir desktop install --frozen-lockfile
-pnpm typecheck
-pnpm build
-pnpm test
-pnpm desktop
-```
+## How do I trace a draft?
 
-Use `pnpm start` for browser mode. On Windows, `pnpm desktop:package` creates the
-portable app under `desktop/releases/`. Keep its complete folder together.
+I start in [useStudyWorkspace](../local/useStudyWorkspace.ts). Before requesting a draft, it finishes saving and sends the saved revision. The [local server](../scripts/local-server.mjs) returns that revision with the proposal. [currentDraft](../lib/local-study.ts) checks for newer work, including edits the app has yet to save. A late answer for revision 5 cannot become a proposal for revision 6. Accepting a draft remains an explicit action in [card review](../local/CardReview.tsx).
 
-For local generation, install an Ollama model, keep the service at
-`127.0.0.1:11434`, and select the model in StudyStep. Manual study needs no model.
+I used Codex to work through this failure case, change the UI and implement the checks. The [regression tests](../tests/refinement.test.mjs) also remove one reading and check that unrelated citations and past answers survive. A passing test for a quotation only tells me the text exists. I still need to read it to decide whether it supports the answer.
 
-## Checks
+## What ships to a learner?
 
-`pnpm test` covers validation, scoring, recovery, persistence, review scheduling,
-and request boundaries. `node tests/desktop-smoke.mjs` checks the Windows desktop
-workflow after a build. CI runs the logic checks on Windows and Linux, then tests
-and packages the Windows app. Model fixtures do not establish real-model accuracy.
+The [Windows packager](../desktop/package-windows.mjs) copies the runtime modules listed by the [builder](../scripts/build-local.mjs). A development build may leave extra files in the build directory. Copying the directory wholesale would ship the experiment even if the menu stayed hidden. The regular build omits the agent workspace and its supporting modules. The shared server still checks a feature flag. The [desktop test](../tests/desktop-smoke.mjs) inspects the package and checks that the agent request returns 404. Optional local drafting remains available.
 
-`node tests/theme-smoke.mjs` checks the 0.3.2 study flow, legacy focus data, and
-1440, 820, and 700 pixel layouts. Set `STUDYSTEP_TEST_HIDDEN=1` for offscreen
-desktop checks. Use `STUDYSTEP_TEST_EXE` to validate a packaged executable.
+## Consumer release checks
 
-The regular desktop stores data in `%APPDATA%/StudyStep/study-data`. Development
-editions use a separate identity and data folder. This source release reproduces
-the regular 0.3.2 product, including its focus collection and study journal.
+After building, run `pnpm typecheck`, `pnpm test:consumer` and `node examples/rejected-quote.mjs`.
 
-Keep source references visible and manual workflows available. Add a focused test
-for a changed behavior or failure path. Check keyboard access and narrow windows
-when changing the interface. Keep course documents, saved data, credentials, model
-weights, dependencies, and generated builds out of Git.
+On Windows, `pnpm desktop:package` creates a versioned directory and updates the local launcher. The [CI workflow](../.github/workflows/checks.yml) tests the package on Windows and the source app on Linux. The Windows import test checks duplicate files and form reset.
 
-## Data and backups
+For offline topic discovery, set `STUDYSTEP_SEARCH_FIXTURE=1` and run `node tests/desktop-related-topics.mjs`. For live Wikipedia checks, clear the variable and run that command and `node tests/desktop-topic-follows.mjs` on a connected machine.
 
-Local files are unencrypted. Optional Wikipedia search sends its search query;
-local generation sends selected excerpts only to the configured loopback service.
-For a complete backup, close the app and copy the folder opened by
-**StudyStep → Open local data folder**. Browser mode uses `.local-data/`.
+## Developer-only checks
 
-See the [code guide](code-guide.md), [release checklist](release-checklist.md),
-and [security limits](../SECURITY.md).
+Run `pnpm test:developer` after building. To check the developer UI on Windows, set `$env:STUDYSTEP_CHANNEL = "development"` in PowerShell, run `pnpm build`, then run `node tests/agents-ui-smoke.mjs`. Clear the variable with `$env:STUDYSTEP_CHANNEL = $null` and rebuild for consumer checks. The maintenance rehearsal saves a temporary copy of the faulty module and a repaired copy with hash evidence and test logs in `artifacts/maintenance/`. The production checkout and learner profile are outside the rehearsal. See [the engineering roadmap](agent-roadmap.md) for longer-term work.

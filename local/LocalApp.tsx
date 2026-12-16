@@ -1,4 +1,6 @@
-import { useLayoutEffect, useState } from "react";
+import SectionNavigation from "./SectionNavigation";
+import { downloadJson } from "../lib/download";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
 import {
   ArrowRight,
   BookOpen,
@@ -19,7 +21,11 @@ import { useFocus } from "./focus/useFocus";
 import LearningPattern from "./focus/Tree";
 import "./focus/focus.css";
 
-type Page = "today" | "study" | "garden" | "journal";
+const AgentWorkspace = import.meta.env.STUDYSTEP_DEVELOPER
+  ? lazy(() => import("./AgentWorkspace"))
+  : null;
+
+type Page = "today" | "study" | "garden" | "journal" | "agents";
 const minutes = (ms: number) => Math.floor(ms / 60000);
 const clock = (ms: number) => {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
@@ -29,7 +35,20 @@ const dayKey = (time: number) => new Date(time).toLocaleDateString();
 
 export default function LocalApp() {
   const [page, setPage] = useState<Page>("study");
-  useLayoutEffect(() => { window.scrollTo(0, 0); }, [page]);
+  const [agentsEnabled, setAgentsEnabled] = useState(false);
+  useEffect(() => {
+    if (!AgentWorkspace) return;
+    const controller = new AbortController();
+    void fetch("/api/features", { signal: controller.signal })
+      .then(async (response) => response.ok ? response.json() : { agents: false })
+      .then((features: { agents?: boolean }) => setAgentsEnabled(features.agents === true))
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+    document.getElementById(page === "study" ? "main" : "desktop-main")?.focus({ preventScroll: true });
+  }, [page]);
   const [duration, setDuration] = useState(25),
     [task, setTask] = useState("");
   const [confirmEnd, setConfirmEnd] = useState(false);
@@ -51,6 +70,7 @@ export default function LocalApp() {
     : duration * 60000;
   const nav = [
     { id: "study", label: "Study", icon: BookOpen },
+    ...(AgentWorkspace && agentsEnabled ? [{ id: "agents" as const, label: "Learning agents", icon: Sparkles }] : []),
     { id: "today", label: "Focus timer", icon: Timer },
     { id: "garden", label: "Focus collection", icon: Sparkles },
     { id: "journal", label: "Study journal", icon: History },
@@ -68,27 +88,7 @@ export default function LocalApp() {
   }
   function exportFocus() {
     if (!state) return;
-    const url = URL.createObjectURL(
-      new Blob(
-        [
-          JSON.stringify(
-            {
-              format: "studystep-focus-backup",
-              exportedAt: new Date().toISOString(),
-              state,
-            },
-            null,
-            2,
-          ),
-        ],
-        { type: "application/json" },
-      ),
-    );
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "studystep-focus-backup.json";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadJson({ format: "studystep-focus-backup", exportedAt: new Date().toISOString(), state }, "studystep-focus-backup.json");
   }
   return (
     <div className={`desktop-app ${state?.reducedMotion ? "still" : ""}`}>
@@ -105,18 +105,7 @@ export default function LocalApp() {
           </span>
           <span className="brand-copy"><strong>StudyStep</strong><small>A personal learning workspace</small></span>
         </button>
-        <nav aria-label="App navigation">
-          {nav.map((n) => (
-              <button
-                key={n.id}
-                aria-current={page === n.id ? "page" : undefined}
-                onClick={() => setPage(n.id)}
-              >
-                <n.icon size={17} />
-                {n.label}
-              </button>
-            ))}
-        </nav>
+        <SectionNavigation label="App navigation" sections={nav} current={page} onChange={setPage} />
         <span
           className="leaf-wallet focus-wallet"
           aria-label={`${state?.coins || 0} focus credits earned and available`}
@@ -161,11 +150,19 @@ export default function LocalApp() {
         </aside>
       )}
       <div hidden={page !== "study"} className="retained-study">
-        <StudyApp local />
+        <StudyApp />
       </div>
-      {page !== "study" && (
+      {AgentWorkspace && agentsEnabled && (
+        <main id={page === "agents" ? "desktop-main" : undefined} hidden={page !== "agents"} tabIndex={-1}>
+          <Suspense fallback={<p role="status">Loading learning agents…</p>}>
+            <AgentWorkspace active={page === "agents"} onStudy={() => setPage("study")} />
+          </Suspense>
+        </main>
+      )}
+      {page !== "study" && page !== "agents" && (
         <main id="desktop-main" className="focus-main" tabIndex={-1}>
-          {page === "today" && (
+          {!state && !focus.error && <p role="status">Loading your saved focus sessions…</p>}
+          {page === "today" && state && (
             <>
               <section className="focus-intro">
                 <div>
@@ -541,7 +538,7 @@ export default function LocalApp() {
               </p>
             </>
           )}
-          {page === "journal" && (
+          {page === "journal" && state && !focus.error && (
             <>
               <section className="focus-intro">
                 <div>
@@ -582,11 +579,9 @@ export default function LocalApp() {
                           <small> min</small>
                         </strong>
                         <div className="bar-track">
-                          <span
-                            style={{
-                              height: `${Math.min(100, (value / 120) * 100)}%`,
-                            }}
-                          />
+                          {value > 0 && (
+                            <span style={{ height: `${Math.min(100, (value / 120) * 100)}%` }} />
+                          )}
                         </div>
                         <span>
                           {date.toLocaleDateString(undefined, {
@@ -644,8 +639,7 @@ export default function LocalApp() {
                 )}
               </section>
               <p className="no-pressure">
-                Focus backups contain your session history and design unlocks. Use
-                Back up in Study for your study materials.
+                Focus backups include task names, dates, session history and design unlocks. Review them before sharing. Use Back up in Study for your study materials.
               </p>
             </>
           )}
