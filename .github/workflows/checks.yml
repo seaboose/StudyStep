@@ -45,7 +45,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $env:STUDYSTEP_SEARCH_FIXTURE = "1"
           node tests/desktop-related-topics.mjs
-      - if: runner.os == 'Windows' && github.ref == 'refs/heads/main'
+      # Test every build. Only share the Windows package on a manual run from main.
+      - if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
           name: StudyStep-Windows-x64
