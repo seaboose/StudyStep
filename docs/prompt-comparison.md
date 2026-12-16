@@ -17,11 +17,10 @@ From the StudyStep project root, with Python 3 and its standard library:
 ```powershell
 python scripts/run_scorecard.py --paired examples/prompt-comparison/control.json
 python scripts/run_scorecard.py --prepare examples/prompt-comparison/plan.json
-python scripts/run_scorecard.py artifacts/agents/evals/2026-10-29T20-29-39-761Z-98043713 artifacts/agents/evals/2026-10-29T20-31-55-510Z-122d141d
 python -B tests/test_paired_scorecard.py
 ```
 
-The first command replays two **constructed** pairs. It includes a repaired answer, uncertainty about novelty, an abstention and a failed run. The second prints an experiment bundle with both arms pending and call cost unknown. Redirect it to a new UTF-8 file to begin a capture. The third retains the application-plan companion scorecard's directory interface and output format. It checks the budget per historical batch.
+The first command replays two **constructed** pairs. It includes a repaired answer, uncertainty about novelty, an abstention and a failed run. The second prints an experiment bundle with both arms pending and call cost unknown. Redirect it to a new UTF-8 file to begin a capture. The last command runs the scorecard tests against the included examples.
 
 ## Recording and reviewing a pair
 
