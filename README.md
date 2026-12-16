@@ -1,10 +1,12 @@
 # StudyStep
 
-StudyStep is a Windows study app that turns reading material into practice questions and flashcards. It saves progress locally and links questions to the passages they came from.
+Sometimes I knew the answer because I’d just read the exact sentence. I wanted to see how I’d do if someone asked me the same thing a different way.
 
-I built StudyStep because I kept recognizing familiar wording without knowing whether I could explain the idea on my own. In this DNS exercise, the answer is correct, but the score is still 0/1. StudyStep tracks answers that needed a hint separately from ones I could give on my own.
+StudyStep turns my reading into practice questions and flashcards on Windows. If I’m unsure about an answer, I can go straight back to the passage it came from. The app saves my progress locally.
 
 **[Try the DNS walkthrough in your browser](https://seaboose.me/studystep.html)**
+
+*0.4.0 preview · I got the DNS question right with a hint. My unaided score stayed at 0/1.*
 
 ![StudyStep marks the DNS answer correct with a hint. The practice summary shows zero of one questions answered unaided.](docs/studystep-practice.webp)
 
