@@ -1,6 +1,6 @@
 # Contributing
 
-Use Node.js 24 and the locked pnpm version. Install dependencies, build, and run the checks described in the README before submitting a change.
+Use Node.js 24 and the locked pnpm version. Install dependencies, build, and run the checks in the [development guide](docs/development.md) before submitting a change.
 
 Keep source references visible, preserve manual workflows without a model, and avoid claiming that self-rated recall demonstrates mastery. Never add real course documents, saved study data, credentials, or model weights to the repository.
 

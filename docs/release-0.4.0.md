@@ -12,8 +12,10 @@
 
 I used Codex to exercise the packaged app with temporary profiles. Duplicate imports, hint use and restart persistence passed. Topic discovery used saved responses. The [quote example](source-review.md) demonstrates why an exact match still needs review.
 
-## What remains open?
-
 The first packaging attempt could not download Electron. A later standard build succeeded with Electron 44.12.1. All 701 files matched after ZIP extraction. The four Windows desktop checks passed on the extracted copy.
 
-Hosted CI and a study session with original coursework remain open. I want to know whether the suggested activity helps a learner answer a new question without hints.
+**December 16, 2026 (UTC) follow-up.** [All four hosted jobs](https://github.com/seaboose/StudyStep/actions/runs/49742254216) passed on `7513338`, covering consumer and developer checks on Windows and Linux.
+
+## What remains open?
+
+I still need to try a study session with my own coursework. I want to know whether the suggested activity helps a learner answer a new question without hints.
