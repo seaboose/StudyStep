@@ -1,7 +1,7 @@
 # Reproducing a bad key without changing a learner's app
 
-The maintenance rehearsal copies the timing module and swaps the before/after destinations in the copy. A Node loader redirects just that module during the regression run. The test process still exercises the ordinary key and review functions.
+Swapping the before and after destinations in a copy of the timing module caused two of four targeted tests to fail. After reversing the edit, all four passed. The repaired copy matched the original module by hash, and the checkout stayed unchanged.
 
-The seeded copy failed two of four targeted tests. After the inverse patch, all four passed. Hashes confirmed that the repaired copy matched the original module and the checkout remained unchanged. The rehearsal records both test logs and the repair in a fresh artifact directory. No production profile, model, or merge is involved.
+A Node loader redirects just that module so the regression run uses the ordinary key and review functions. Each rehearsal saves the repair and both test logs in a new artifact directory. It requires no learner profile, model call or merge.
 
-Linux and Windows execute this developer job independently from the consumer release checks. The rehearsal demonstrates detection and repair of a known defect. It does not estimate the success rate of repairs to unseen failures.
+The Windows and Linux developer jobs run this rehearsal separately from the consumer release checks. The result covers one known defect. It gives no estimate for repairs to unfamiliar failures.

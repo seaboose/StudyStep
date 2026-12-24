@@ -1,6 +1,6 @@
 # How a practice proposal reaches a study set
 
-This is a developer experiment. Follow the [setup guide](agents-dev.md) to run it. The [Windows learner package](../experimental/README.md) has its own review flow.
+The learner approves a specific proposal against the current workspace revision. If the workspace changes during generation, the learner must refresh before approving it. This experiment runs in the [developer profile](agents-dev.md). The [Windows learner package](../experimental/README.md) has a separate review flow.
 
 | Stage | Decision | Failure to check |
 | --- | --- | --- |
@@ -12,10 +12,10 @@ This is a developer experiment. Follow the [setup guide](agents-dev.md) to run i
 
 ## Why bind approval to a revision?
 
-A learner might remove a passage while a task is running. Matching the proposal hash identifies what the learner approved. The workspace revision establishes whether it still applies. A mismatch requires a refresh. Stable run IDs let the app recognize an earlier save after an interruption.
+A learner might remove a passage while the model is still drafting questions about it. The proposal hash identifies what the learner approved, while the workspace revision tells the app whether that approval still applies. After an interruption, a stable run ID lets the app recognize an earlier save.
 
 ## What should a reviewer inspect?
 
-Start in [the task store](../scripts/agent-workflow.mjs). Follow the material to [evidence checks](../scripts/agent-evidence.mjs) and compare a proposed answer with its quotation. Check the [approval tests](../tests/agents.test.mjs) before changing persistence.
+Start in [the task store](../scripts/agent-workflow.mjs). Follow the selected material through the [evidence checks](../scripts/agent-evidence.mjs) and compare the answer with its quotation. Review the [approval tests](../tests/agents.test.mjs) before changing how the app saves a proposal.
 
-I use saved examples for regression checks. Replaying a known draft cannot tell me how often a live model produces a good question. The [research plan](agent-roadmap.md) keeps that question open.
+I use saved examples to catch regressions. Measuring how often a live model writes a good question requires new drafts. The [research plan](agent-roadmap.md) describes the next checks.

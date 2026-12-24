@@ -1,18 +1,22 @@
 # Comparing StudyStep review prompts
 
-| Priority | Milestone | Completion check |
-| --- | --- | --- |
-| 1 · Critical | Freeze the human rubric and matched inputs | Record the approved rubric, two exact prompt texts, held-out passages, prior questions, model settings and budgets before capture. |
-| 2 · Critical | Replay saved comparisons offline | A second developer can recompute per-case results from saved drafts and judgments, detect changed inputs, and reproduce the historical summaries. |
-| 3 · High | Capture the paired local experiment | Run both prompts through the bounded Dev workflow on each frozen passage. Save actual drafts, settings, model digest, seeds, calls, reviewer feedback and incomplete runs. |
-| 4 · High | Review failures and decide which prompt to use | Have a human assess the locked drafts without prompt labels, review regressions and abstentions alongside cost, and record the learner decision for any accepted study item. |
-| 5 · Later | Replicate on new material | Repeat on fresh passages and seeds before making a broader prompt change or claiming more consistent challenge progression. |
+The public examples use two constructed pairs to test the scorecard. Neither pair measures prompt quality. Choosing a prompt requires actual model drafts and human judgments on material held out of development.
 
-Rubric v1 was approved by the project owner on November 12, 2026, before experiment scoring. Its text and approved fingerprint are checked by the scorer. The October conditioning audit informed the novelty and challenge criteria. Those historical passages and the public synthetic control are development examples. Reserve the two new cases in the plan for capture after the prompt texts are frozen. Once inspected to tune either prompt, retire those cases from the held-out set.
+The project owner approved rubric v1 on November 12, 2026, before scoring. The scorer checks its text and approved fingerprint. The October conditioning audit shaped the novelty and challenge criteria, so its passages and the public synthetic control count as development material.
+
+| Order | Decision | Evidence required |
+| --- | --- | --- |
+| 1 · Critical | Freeze the rubric and matched inputs | Record the approved rubric, both prompt texts, held-out passages, prior questions, model settings and budgets before capture. |
+| 2 · Critical | Verify offline replay | A second developer can recalculate each result, detect changed inputs and reproduce earlier summaries from saved drafts and judgments. |
+| 3 · High | Capture both prompts locally | Run both prompts on each frozen passage in the developer profile, using the same limits. Keep the drafts, settings, model digest, seeds, calls, reviewer feedback and any incomplete runs. |
+| 4 · High | Decide which prompt to use | A human reviews the fixed drafts without seeing prompt labels. Compare regressions and abstentions alongside cost. Record the learner’s decision for each accepted item. |
+| 5 · Later | Replicate on new material | Repeat with fresh passages and seeds before changing the default prompt or claiming more consistent difficulty progression. |
+
+Reserve the two new cases in the plan until both prompt texts are frozen. If you use either case to tune a prompt, remove that case from the held-out set.
 
 ## Offline replay
 
-From the StudyStep project root, with Python 3 and its standard library:
+Run these commands from the StudyStep root with Python 3 and its standard library. The scorer reads source and model text as data. It needs no credentials, network connection, running desktop app or model.
 
 ```powershell
 python scripts/run_scorecard.py --paired examples/prompt-comparison/control.json
@@ -20,13 +24,17 @@ python scripts/run_scorecard.py --prepare examples/prompt-comparison/plan.json
 python -B tests/test_paired_scorecard.py
 ```
 
-The first command replays two **constructed** pairs. It includes a repaired answer, uncertainty about novelty, an abstention and a failed run. The second prints an experiment bundle with both arms pending and call cost unknown. Redirect it to a new UTF-8 file to begin a capture. The last command runs the scorecard tests against the included examples.
+The control includes a repaired answer, uncertainty about novelty, an abstention and a failed run. The preparation command prints a bundle with both prompts pending and call cost unknown. Redirect that output to a new UTF-8 file to begin a capture. The last command runs the scorecard tests against the examples.
 
 ## Recording and reviewing a pair
 
-1. Freeze the plan. Set the actual model version or digest when available, seed, inference options, deadline, call and revision limits before preparing the bundle. The baseline in the proposed plan is the current focused transfer review instruction in `scripts/advanced-generation.mjs`; the candidate adds a scenario-removal and novelty check. Keep the same plan for both arms. Scorecards describe the supplied records. Capture must independently verify that the runtime used those inputs.
-2. Capture into an isolated study workspace with explicit source selection. Each case is one matched item in this first experiment. Retain its initial draft and at most one revision in order, each with question, keyed answer and citation. Set status to `proposed`, `abstained`, `failed` or `unavailable` as observed. Record attempted calls and the reason for a missing proposal. Use null for unknown cost. If the model was never invoked and zero calls are verified, record zero. Keep interrupted drafts and their trace. Put execution evidence in the record before requesting review.
-3. Replay the bundle without reviews to obtain each `attempt_sha256`. Blind the copies given to the human reviewer. For each draft record pass, fail or uncertain on all three criteria, with a reason and an exact supporting passage excerpt. For every failed initial criterion explicitly record fixed or unresolved. Bind the review to its attempt hash, and record the reviewer by a non-contact identifier. Use the provided control as a format example. A learner acceptance or rejection also needs a decision reference tied to that proposal. Running this tool never applies a study-set change.
-4. Replay again and keep the original bundle with the output. The paired comparison reports final **proposals**; the separate `accepted_support` counts cover proposals with recorded learner acceptance. Review uncertainty, absent outputs and unreviewed proposals retain their own states. Repair counts use initially failed criteria as their denominator. A missing final proposal can have a reviewed draft history but cannot earn a paired final gain. Inspect the reasons, source quotes and learner decisions in the bundle alongside the report. Hashes detect changed records against a saved fingerprint; they do not authenticate a run or a reviewer.
+1. Freeze one plan for both prompts. The proposed baseline uses the transfer review instruction in `scripts/advanced-generation.mjs`. The candidate adds a check for scenario removal and novelty. Record the model version or digest when available, seed, inference options, deadline and limits on calls and revisions before preparing the bundle. Verify runtime inputs separately because the scorecard can only inspect the supplied records.
+2. Select sources explicitly in an isolated workspace. Use one matched item per case. Keep each initial draft and at most one revision in order, with the question, keyed answer and citation for each. Preserve interrupted drafts and their traces.
+3. Record the observed status (`proposed`, `abstained`, `failed` or `unavailable`) along with attempted calls and the reason for a missing proposal. Use null for unknown cost. Record zero only if you verified that the model never ran. Attach execution evidence before requesting review.
+4. Replay the bundle without reviews to obtain each `attempt_sha256`. Hide prompt labels on the reviewer’s copies. Record pass, fail or uncertain for each of the three criteria on each draft. Include a reason and an exact excerpt supporting each judgment. Mark each initial failure as fixed or unresolved.
+5. Link each review to its attempt hash and identify the reviewer without contact details. Use the control as a format example. Link learner acceptance or rejection to the proposal with a decision reference. Running the scorecard never changes a study set.
+6. Replay the reviewed bundle. Save the original bundle with the output so another reviewer can examine each decision against its reasons and source quotations.
 
-The scorer treats source and model text as data. It requires no model, network connection, credentials, or running desktop app. The synthetic checks exercise scoring behavior. Quality conclusions require captured experiment outputs and genuine human decisions.
+The paired comparison scores final proposals. The separate `accepted_support` counts require recorded learner acceptance. Uncertain judgments, missing outputs and proposals awaiting review keep their own states.
+
+Repair counts use initially failed criteria as the denominator. A case with a reviewed draft history but no final proposal cannot earn a paired gain. Hashes can expose changes relative to a saved fingerprint. They cannot establish who reviewed the case or whether the recorded run took place.
