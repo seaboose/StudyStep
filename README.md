@@ -1,8 +1,8 @@
 # StudyStep
 
-I got the DNS question right, but my unaided score stayed at 0/1 because I’d used a hint. I could go back to the passage in StudyStep to check the answer.
+I answered the DNS question in the [Networking basics sample](examples/studystep-example.json) correctly, but my unaided score stayed at 0/1 because I’d used a hint. I tried explaining name resolution again with the card out of sight.
 
-[See how StudyStep scores a hint in the DNS walkthrough](https://seaboose.me/studystep.html)
+[See how StudyStep scores a hint in the DNS walkthrough](https://seaboose.me/studystep.html#step-4)
 
 The walkthrough and screenshot show the 0.4.0 preview. The Windows download is still 0.3.2.
 

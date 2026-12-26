@@ -30,8 +30,8 @@ The example set and review ratings can’t establish learning outcomes or exam c
 
 ## Dependency review
 
-The October 2026 release upgraded PDF.js to 6.4.299, beyond the versions affected by [GHSA-hq66-cqwq-w95j](https://github.com/advisories/GHSA-hq66-cqwq-w95j). Desktop tests cover text extraction from PDF and DOCX fixtures.
+The [lockfile](pnpm-lock.yaml) pins PDF.js to 6.4.299, beyond the versions affected by [GHSA-hq66-cqwq-w95j](https://github.com/advisories/GHSA-hq66-cqwq-w95j). Desktop tests cover text extraction from PDF and DOCX fixtures.
 
-The production audit reported [GHSA-hp3w-g68c-fv3c](https://github.com/advisories/GHSA-hp3w-g68c-fv3c) in `mammoth → argparse → sprintf-js`. The finding remains open for source installations because they include that dependency and no patch was available at review time.
+An earlier production audit flagged `mammoth → argparse → sprintf-js` in source installations. GitHub [withdrew the advisory](https://github.com/advisories/GHSA-hp3w-g68c-fv3c) on October 22, 2026. The dependency remains in the lockfile. Applications still need to handle errors from invalid format strings.
 
-The portable app imports Mammoth’s browser bundle, which excludes argparse and sprintf-js. The affected command-line parser is absent from that package. Do not invoke Mammoth’s CLI on untrusted format strings.
+The portable app imports Mammoth’s browser bundle, which excludes argparse and sprintf-js. Avoid passing untrusted format strings to Mammoth’s command-line tools.
