@@ -1,6 +1,6 @@
 # Comparing StudyStep review prompts
 
-The public examples use two constructed pairs to test the scorecard. Neither pair measures prompt quality. Choosing a prompt requires actual model drafts and human judgments on material held out of development.
+The two constructed pairs test whether the scorecard works. To choose a prompt, I still need model drafts and human judgments on material held out of development.
 
 The project owner approved rubric v1 on November 12, 2026, before scoring. The scorer checks its text and approved fingerprint. The October conditioning audit shaped the novelty and challenge criteria, so its passages and the public synthetic control count as development material.
 
@@ -35,6 +35,6 @@ The control includes a repaired answer, uncertainty about novelty, an abstention
 5. Link each review to its attempt hash and identify the reviewer without contact details. Use the control as a format example. Link learner acceptance or rejection to the proposal with a decision reference. Running the scorecard never changes a study set.
 6. Replay the reviewed bundle. Save the original bundle with the output so another reviewer can examine each decision against its reasons and source quotations.
 
-The paired comparison scores final proposals. The separate `accepted_support` counts require recorded learner acceptance. Uncertain judgments, missing outputs and proposals awaiting review keep their own states.
+The paired comparison scores final proposals. Only a recorded learner acceptance counts toward `accepted_support`, so a proposal can earn a score before it counts as accepted. Uncertain judgments, missing outputs and proposals awaiting review keep their own states.
 
 Repair counts use initially failed criteria as the denominator. A case with a reviewed draft history but no final proposal cannot earn a paired gain. Hashes can expose changes relative to a saved fingerprint. They cannot establish who reviewed the case or whether the recorded run took place.

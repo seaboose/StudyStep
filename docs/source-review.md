@@ -1,10 +1,10 @@
-# Does the quote support an answer?
+# A real quote about encryption failed to explain DNS
 
-A real sentence about encryption passed the text check even though it failed to explain DNS. The [core tests](../tests/core.test.mjs) show why matching a passage is only the first part of reviewing an answer.
+The text check accepted the sentence because it appeared in the passage. The [core tests](../tests/core.test.mjs) show why a reviewer still needs to ask what that sentence supports.
 
 Run `node examples/rejected-quote.mjs` from the repository root after setup. The validator accepts a sentence from the passage and rejects a fabricated statement about plant transport. The example uses fixed inputs without calling a model.
 
-## How does the app keep the source attached?
+## Following a source from import to export
 
 | Action | Expected behavior |
 | --- | --- |

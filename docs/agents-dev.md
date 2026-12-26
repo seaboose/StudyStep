@@ -1,6 +1,6 @@
 # Developer learning agents
 
-Run `pnpm dev` after [building from source](development.md). The developer profile stores study data separately. Keep its tasks and backups private because they can contain source text.
+After [building from source](development.md), run `pnpm dev`. This profile keeps its study data separate from the learner app. Tasks and backups can contain source text, so keep them private.
 
 ## Run one task
 
@@ -11,9 +11,9 @@ Run `pnpm dev` after [building from source](development.md). The developer profi
 5. Choose **Add cards and quiz to study set** to approve the exact proposal. Refresh first if the workspace changed.
 6. Answer the questions in **Practice**. Return to **Learning agents** and choose **Build next step** to review the suggested level.
 
-## How does difficulty change?
+## How recent attempts affect the next practice level
 
-The recommendation uses unchanged questions from accepted batches. You can override it or turn off personalization. The [recommendation code](../scripts/agent-workflow.mjs) counts distinct facts answered correctly without a hint or reveal.
+The [recommendation code](../scripts/agent-workflow.mjs) considers unchanged questions from accepted batches and counts distinct facts answered correctly without a hint or reveal. You can override the suggested level or turn off personalization.
 
 | Evidence with personalization on | Suggested practice |
 | --- | --- |
@@ -25,9 +25,9 @@ The recommendation uses unchanged questions from accepted batches. You can overr
 
 Only one task runs at a time. StudyStep allows eight queued tasks and 80 saved tasks, with a ten-minute deadline and a maximum of twelve model calls per run. Cancel or retry a task from Activity. The app installs no recurring job.
 
-The developer data folder contains `agent-tasks.json` and its previous backup. Keep both private. [Approval and recovery](agent-workflow.md) explains how the app handles an edit during generation.
+The developer data folder holds `agent-tasks.json` and its previous backup. [Approval and recovery](agent-workflow.md) explains what happens if you edit the workspace while the model is drafting.
 
-## What remains uncertain?
+## A harder label can hide the same task
 
 Reviewers sometimes accepted a restated definition as a harder question. I still need to check whether follow-ups require an extra reasoning step.
 

@@ -1,6 +1,6 @@
 # Contributing
 
-Every change must preserve access to the source passages and the option to study without a model. A learner’s own rating records their assessment. It cannot establish mastery.
+Keep source passages accessible and let learners study without a model. A learner’s rating records how well they think they did, so it can’t establish mastery.
 
 1. Use Node.js 24 and the locked pnpm version. Follow the [development guide](docs/development.md) to install dependencies and build the app.
 2. Add a focused test for any change in behavior, including the failure and recovery paths.

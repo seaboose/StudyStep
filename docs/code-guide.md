@@ -1,6 +1,6 @@
 # Code guide
 
-StudyStep tries at most two drafts and leaves the saved set unchanged if the checks fail. An exact quotation can still mislead a reader. The [source review](source-review.md) gives an example where the quoted text says nothing about the answer.
+StudyStep tries at most two drafts and leaves the saved set unchanged if the checks fail. As the [source review](source-review.md) shows, even an exact quotation about encryption can tell you nothing about DNS.
 
 | Step | Start here | Main decision |
 | --- | --- | --- |

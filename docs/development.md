@@ -10,17 +10,17 @@ pnpm build
 
 Run `pnpm desktop` to open the consumer app from source. Use `pnpm dev` for source inspection and local agent experiments in a separate profile.
 
-## How do I trace a draft?
+## A late draft belongs to the revision that requested it
 
-A late answer for revision 5 cannot become a proposal for revision 6. [useStudyWorkspace](../local/useStudyWorkspace.ts) finishes saving before it requests a draft and includes the saved revision with that request. The [local server](../scripts/local-server.mjs) returns the revision with the proposal.
+An answer for revision 5 can’t become a proposal for revision 6. To keep them separate, [useStudyWorkspace](../local/useStudyWorkspace.ts) finishes saving before requesting a draft and sends the saved revision with the request. The [local server](../scripts/local-server.mjs) returns that revision with the proposal.
 
 [currentDraft](../lib/local-study.ts) checks for newer edits, including work the app hasn’t saved yet. The learner decides whether to accept a current draft in [card review](../local/CardReview.tsx).
 
 Codex helped me reproduce the problem and change the interface and checks. The [regression tests](../tests/refinement.test.mjs) also verify that removing one reading leaves unrelated citations and past answers intact. A quotation can match the text exactly and still fail to support the answer.
 
-## What ships to a learner?
+## The learner app leaves out the agent workspace
 
-The learner package includes optional local drafting and excludes the agent workspace. A development build can leave experimental files in the build directory, so the [Windows packager](../desktop/package-windows.mjs) copies only the runtime modules listed by the [builder](../scripts/build-local.mjs).
+Learners can still ask a local model for drafts. Because experimental files can remain after a development build, the [Windows packager](../desktop/package-windows.mjs) copies only the runtime modules listed by the [builder](../scripts/build-local.mjs).
 
 The shared server also checks a feature flag. The [desktop test](../tests/desktop-smoke.mjs) inspects the packaged files and expects a 404 response to an agent request.
 

@@ -1,10 +1,10 @@
 # Research questions for StudyStep
 
-Reviewers sometimes accepted a restated definition as a harder question. I plan to test how to catch that in the [developer profile](agents-dev.md). The [consumer package](../experimental/README.md) excludes the agent workspace.
+Reviewers sometimes accepted a restated definition as a harder question. I’ll test that failure in the [developer profile](agents-dev.md) because the [consumer package](../experimental/README.md) excludes the agent workspace.
 
 ## Does a harder question require a different skill?
 
-Some drafts asked for a cause but repeated a definition. I plan to hide the assigned difficulty while a reviewer compares a follow-up with its original question. The reviewer should identify the extra reasoning step and cite the passage that supports it.
+A draft can ask for a cause and still repeat a definition. I plan to hide the difficulty label so a reviewer can compare the two questions without knowing which should be harder. The reviewer should identify the extra reasoning step and cite the passage that supports it.
 
 ## Does the feedback help on a new example?
 

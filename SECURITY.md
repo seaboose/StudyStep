@@ -24,7 +24,7 @@ Use a separate text recognition tool for scanned PDFs. StudyStep provides no acc
 
 Generation sends selected text to Ollama at `127.0.0.1:11434` and rejects remote or cloud-tagged models. Wikipedia searches send the query to Wikipedia and leave source documents on the device. Setup requires dependency downloads and optional model downloads. Manual study requires no hosted account or paid API.
 
-Study-set backups are separate from the review and focus exports. For a complete backup, close StudyStep and copy the entire data folder. StudyStep stores local files without encryption. Use operating-system access controls and disk encryption.
+Study-set backups are separate from review and focus exports, so close StudyStep and copy the entire data folder for a complete backup. Because StudyStep stores local files without encryption, use operating-system access controls and disk encryption.
 
 The example set and review ratings can’t establish learning outcomes or exam coverage.
 
@@ -32,6 +32,6 @@ The example set and review ratings can’t establish learning outcomes or exam c
 
 The October 2026 release upgraded PDF.js to 6.4.299, beyond the versions affected by [GHSA-hq66-cqwq-w95j](https://github.com/advisories/GHSA-hq66-cqwq-w95j). Desktop tests cover text extraction from PDF and DOCX fixtures.
 
-The production audit reported [GHSA-hp3w-g68c-fv3c](https://github.com/advisories/GHSA-hp3w-g68c-fv3c) in `mammoth → argparse → sprintf-js`. No patch was available at review time. Source installations include that dependency, so the finding remains open.
+The production audit reported [GHSA-hp3w-g68c-fv3c](https://github.com/advisories/GHSA-hp3w-g68c-fv3c) in `mammoth → argparse → sprintf-js`. The finding remains open for source installations because they include that dependency and no patch was available at review time.
 
 The portable app imports Mammoth’s browser bundle, which excludes argparse and sprintf-js. The affected command-line parser is absent from that package. Do not invoke Mammoth’s CLI on untrusted format strings.
