@@ -10,12 +10,4 @@
 
 ## Release notes
 
-```text
-StudyStep <version> · <what changed>
-
-<What happened before and what the shipped build now does.>
-Download the Windows ZIP, extract it and open StudyStep.exe.
-<How to try the change and any limitation that affects this task.>
-```
-
-Keep the build ID, test results and any use of fixtures in the pull request. Name the specific change in the commit subject. Check the hosting metadata as well as the files so workstation and editing-session details stay private.
+Describe what changed, how to try it and any limits you found. Keep the build ID, test results and fixture details in the pull request. Check the release page and files for private machine or session details.
