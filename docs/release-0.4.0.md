@@ -1,22 +1,22 @@
-# StudyStep 0.4.0 · Release candidate
+# StudyStep 0.4.0 · Release candidate for correcting topic assessments
 
-After a quiz, you can inspect the next activity StudyStep recommends and correct its assessment of the topic. This feature belongs to the 0.4.0 candidate. The published Windows build remains [0.3.2](https://github.com/seaboose/StudyStep/releases/tag/v0.3.2).
+In the candidate on `main`, finish a quiz and open **Why these recommendations?** under **Next activity**. You can correct the assessment for each topic or choose **Use practice results** to let your answers guide future rounds. The published Windows build remains [0.3.2](https://github.com/seaboose/StudyStep/releases/tag/v0.3.2).
 
 ## Practice, reading and citations
 
 | Feature | Behavior in 0.4.0 |
 | --- | --- |
-| Practice | Card Index groups study material. After a session, you can inspect the recommendation and correct the topic assessment. |
+| Practice | Card Index groups study material. |
 | Reading | Follow changes to Wikipedia introductions and accept or dismiss related topics. StudyStep checks for missed updates at startup. |
 | Citations | The study screen and Markdown export use the same [passage lookup](../lib/guide-export.ts). If a source is missing, StudyStep stops the export and explains why. |
 
 ## Testing the extracted Windows app
 
-An Electron download failure interrupted my first packaging attempt. I rebuilt with Electron 44.12.1 and verified the extracted files before testing the app.
+An Electron download failure interrupted my first packaging attempt, so I rebuilt with Electron 44.12.1 and verified the extracted files. In temporary Windows profiles, I worked with Codex to test duplicate imports, hint use and persistence after restart.
 
-The extracted app passed four Windows checks that I ran with Codex in temporary profiles. The checks covered duplicate imports and hint use as well as persistence after restart. Topic discovery used saved responses. The [quote example](source-review.md) shows why I still read the passage behind an answer.
+Topic discovery used saved responses. The [quote example](source-review.md) shows why I still read the passage behind an answer.
 
-[All four hosted jobs](https://github.com/seaboose/StudyStep/actions/runs/49742254216) passed on `7513338` on December 16, 2026 (UTC). They covered the consumer and developer checks on Windows and Linux.
+[Windows and Linux build results for `7513338`](https://github.com/seaboose/StudyStep/actions/runs/49742254216) · [Original Windows checks](https://github.com/seaboose/StudyStep/blob/d92416316ea158df189f84c0e5155697a4fcd210/docs/release-0.4.0.md#testing-the-extracted-windows-app)
 
 ## Learning outcomes remain untested
 

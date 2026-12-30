@@ -27,8 +27,4 @@ Only one task runs at a time. StudyStep allows eight queued tasks and 80 saved t
 
 The developer data folder holds `agent-tasks.json` and its previous backup. [Approval and recovery](agent-workflow.md) explains what happens if you edit the workspace while the model is drafting.
 
-## A harder label can hide the same task
-
-Reviewers sometimes accepted a restated definition as a harder question. I still need to check whether follow-ups require an extra reasoning step.
-
-[Research questions](agent-roadmap.md) · [Test commands](development.md#developer-only-checks)
+[How to check whether a harder question needs another reasoning step](agent-roadmap.md#a-harder-question-should-require-an-extra-reasoning-step) · [Test commands](development.md#developer-only-checks)
